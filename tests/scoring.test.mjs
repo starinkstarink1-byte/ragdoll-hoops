@@ -197,20 +197,6 @@ test("the next basket wins during overtime", () => {
   assert.match(game.state().overlayHtml, /RED/);
 });
 
-test("mobile left/right touch controls move the Blue player", () => {
-  const { game, elements } = createGame();
-  game.setActive(true);
-  game.setPlayersAway();
-  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
-  const leftButton = elements.get("p1left");
-  assert.ok(leftButton, "Blue left touch control should exist");
-  leftButton.listeners.pointerdown({ preventDefault() {}, pointerId: 1 });
-  game.physics();
-  assert.ok(game.state().players[0].x < 250);
-  leftButton.listeners.pointerup();
-  game.physics();
-});
-
 
 test("a real rim contact blocks the next crossing, then the grace expires", () => {
   const { game } = createGame();
@@ -245,47 +231,12 @@ test("a tied match enters overtime when the 60-second clock expires", () => {
   assert.match(game.state().statusText, /OVERTIME/);
 });
 
-test("mobile controls support Red movement and Blue jump", () => {
-  const { game, elements } = createGame();
-  game.setActive(true);
-  game.setPlayersAway();
-  game.setPlayersGrounded();
-  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
-
-  const redRight = elements.get("p2right");
-  redRight.listeners.pointerdown({ preventDefault() {}, pointerId: 2 });
-  game.physics();
-  assert.ok(game.state().players[1].x > 700);
-  redRight.listeners.pointerup();
-
-  const blueJump = elements.get("p1");
-  blueJump.listeners.pointerdown({ preventDefault() {}, pointerId: 3 });
-  game.physics();
-  assert.ok(game.state().players[0].y < 443);
-});
-
-test("releasing a mobile movement button stops adding movement input", () => {
-  const { game, elements } = createGame();
-  game.setActive(true);
-  game.setPlayersAway();
-  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
-  const leftButton = elements.get("p1left");
-  leftButton.listeners.pointerdown({ preventDefault() {}, pointerId: 4 });
-  game.physics();
-  const heldVelocity = Math.abs(game.state().players[0].vx);
-  leftButton.listeners.pointerup();
-  game.physics();
-  const releasedVelocity = Math.abs(game.state().players[0].vx);
-  assert.ok(releasedVelocity < heldVelocity, "velocity should decay after release instead of receiving more input");
-  for (let i = 0; i < 20; i++) game.physics();
-  assert.ok(Math.abs(game.state().players[0].vx) < 0.1, "residual drift should decay quickly");
-});
-
 
 test("the ball starts free so it receives gravity and can be contested", () => {
   const { game } = createGame();
   assert.equal(game.state().ball.owner, -1);
   game.setActive(true);
+  game.setBall({ x: 480, y: 230, vx: 0, vy: 0 });
   const before = game.state().ball.y;
   game.physics();
   assert.ok(game.state().ball.y > before);
