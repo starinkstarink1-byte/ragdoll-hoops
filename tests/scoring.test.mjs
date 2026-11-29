@@ -1,0 +1,280 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const match = html.match(/<script>([\s\S]*?)<\/script>/i);
+assert.ok(match, "index.html must contain the game script");
+const source = match[1];
+
+function createGame() {
+  const elements = new Map();
+  const getElement = (id) => {
+    if (!elements.has(id)) elements.set(id, {
+      textContent: "", innerHTML: "", style: {}, onclick: null, listeners: {},
+      addEventListener(type, handler) { this.listeners[type] = handler; },
+      setPointerCapture() {},
+    });
+    return elements.get(id);
+  };
+  const canvas = { getContext: () => ({}) };
+  const timers = { scheduled: [], cleared: [] };
+  const sandbox = {
+    document: {
+      querySelector: () => canvas,
+      getElementById: getElement,
+    },
+    addEventListener() {},
+    requestAnimationFrame() {},
+    setTimeout(callback, delay) {
+      const id = timers.scheduled.length + 1;
+      timers.scheduled.push({ id, callback, delay });
+      return id;
+    },
+    clearTimeout(id) { timers.cleared.push(id); },
+    console,
+  };
+  const context = vm.createContext(sandbox);
+  const instrumented = source + `
+    globalThis.__test = {
+      physics, point, reset,
+      setActive(value) { active = value; },
+      setRimTouchAge(value) { rimTouchAge = value; },
+      setScore(values) { score = [...values]; },
+      setTime(value) { time = value; },
+      setOvertime(value) { overtime = value; },
+      setBall(values) { Object.assign(ball, values); },
+      setPlayersAway() {
+        players[0].x = 250; players[0].y = 400;
+        players[1].x = 700; players[1].y = 400;
+      },
+      setPlayersGrounded() { players.forEach(p => { p.y = 443; p.vy = 0; p.jump = false; }); },
+      state() {
+        return {
+          score: score.join(","), active, ball: { ...ball },
+          players: players.map(p => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy })),
+          statusText: document.getElementById("status").textContent,
+          rimTouchAge, roundTimer, time, overtime,
+          overlayHtml: document.getElementById("overlay").innerHTML,
+        };
+      },
+    };
+  `;
+  new vm.Script(instrumented, { filename: "index.html" }).runInContext(context);
+  return { game: context.__test, timers, elements };
+}
+
+test("game script parses as valid JavaScript", () => {
+  assert.doesNotThrow(() => new vm.Script(source));
+});
+
+test("a clean downward crossing through the opening scores once", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().score, "0,1");
+});
+
+test("an upward crossing does not score", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 100, y: 220, vx: 0, vy: -10 });
+  game.physics();
+  assert.equal(game.state().score, "0,0");
+});
+
+test("rim contact is detected and a rim graze does not score", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 71, y: 195, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().rimTouchAge, 0);
+  assert.equal(game.state().score, "0,0");
+});
+
+test("the one-step rim-contact grace window blocks an immediate crossing", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setRimTouchAge(0);
+  game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().score, "0,0");
+  assert.equal(game.state().rimTouchAge, 1);
+});
+
+test("the backboard collision sends an incoming ball back toward the court", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 80, y: 180, vx: -8, vy: 0 });
+  game.physics();
+  assert.ok(game.state().ball.vx > 0, "horizontal velocity should reverse");
+});
+
+test("the scoring guard prevents duplicate points while a round is paused", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.point(0);
+  game.point(0);
+  assert.equal(game.state().score, "1,0");
+});
+
+test("reset clears a pending next-round timer", () => {
+  const { game, timers } = createGame();
+  game.setActive(true);
+  game.point(0);
+  assert.equal(timers.scheduled.length, 1);
+  game.reset();
+  assert.deepEqual(timers.cleared, [timers.scheduled[0].id]);
+  assert.equal(game.state().roundTimer, null);
+});
+
+
+test("a rim-contact age of one blocks scoring and age two allows it", () => {
+  const blocked = createGame();
+  blocked.game.setActive(true);
+  blocked.game.setPlayersAway();
+  blocked.game.setRimTouchAge(0);
+  blocked.game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  blocked.game.physics();
+  assert.equal(blocked.game.state().score, "0,0");
+
+  const allowed = createGame();
+  allowed.game.setActive(true);
+  allowed.game.setPlayersAway();
+  allowed.game.setRimTouchAge(1);
+  allowed.game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  allowed.game.physics();
+  assert.equal(allowed.game.state().score, "0,1");
+});
+
+test("a clean crossing through the right hoop awards Blue", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 860, y: 210, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().score, "1,0");
+});
+
+test("the match timer ending awards the winner without inventing a point", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setScore([1, 0]);
+  game.setTime(0.001);
+  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
+  game.physics();
+  assert.equal(game.state().score, "1,0");
+  assert.equal(game.state().active, false);
+  assert.match(game.state().overlayHtml, /BLUE/);
+});
+
+test("the match timer does not restart after an ordinary basket", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setTime(37);
+  game.point(1);
+  game.reset();
+  assert.equal(game.state().time, 37);
+});
+
+test("the next basket wins during overtime", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setOvertime(true);
+  game.point(1);
+  assert.equal(game.state().score, "0,1");
+  assert.equal(game.state().active, false);
+  assert.match(game.state().overlayHtml, /RED/);
+});
+
+test("mobile left/right touch controls move the Blue player", () => {
+  const { game, elements } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
+  const leftButton = elements.get("p1left");
+  assert.ok(leftButton, "Blue left touch control should exist");
+  leftButton.listeners.pointerdown({ preventDefault() {}, pointerId: 1 });
+  game.physics();
+  assert.ok(game.state().players[0].x < 250);
+  leftButton.listeners.pointerup();
+  game.physics();
+});
+
+
+test("a real rim contact blocks the next crossing, then the grace expires", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 125, y: 195, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().rimTouchAge, 0, "first frame should hit the rim");
+
+  game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().rimTouchAge, 1);
+  assert.equal(game.state().score, "0,0", "age one must block");
+
+  game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().rimTouchAge, 2);
+  assert.equal(game.state().score, "0,1", "age two may score");
+});
+
+test("a tied match enters overtime when the 60-second clock expires", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setScore([0, 0]);
+  game.setTime(0.001);
+  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
+  game.physics();
+  assert.equal(game.state().overtime, true);
+  assert.equal(game.state().time, 60);
+  assert.equal(game.state().active, true);
+  assert.match(game.state().statusText, /OVERTIME/);
+});
+
+test("mobile controls support Red movement and Blue jump", () => {
+  const { game, elements } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setPlayersGrounded();
+  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
+
+  const redRight = elements.get("p2right");
+  redRight.listeners.pointerdown({ preventDefault() {}, pointerId: 2 });
+  game.physics();
+  assert.ok(game.state().players[1].x > 700);
+  redRight.listeners.pointerup();
+
+  const blueJump = elements.get("p1");
+  blueJump.listeners.pointerdown({ preventDefault() {}, pointerId: 3 });
+  game.physics();
+  assert.ok(game.state().players[0].y < 443);
+});
+
+test("releasing a mobile movement button stops adding movement input", () => {
+  const { game, elements } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
+  const leftButton = elements.get("p1left");
+  leftButton.listeners.pointerdown({ preventDefault() {}, pointerId: 4 });
+  game.physics();
+  const heldVelocity = Math.abs(game.state().players[0].vx);
+  leftButton.listeners.pointerup();
+  game.physics();
+  const releasedVelocity = Math.abs(game.state().players[0].vx);
+  assert.ok(releasedVelocity < heldVelocity, "velocity should decay after release instead of receiving more input");
+  for (let i = 0; i < 20; i++) game.physics();
+  assert.ok(Math.abs(game.state().players[0].vx) < 0.1, "residual drift should decay quickly");
+});
