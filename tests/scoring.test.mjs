@@ -313,10 +313,13 @@ test("a steal transfers the active charge to the new team and keeps the ball att
   assert.equal(stolen.ball.owner, 0);
   assert.equal(stolen.chargeOwner, 0);
   assert.match(stolen.statusText, /STEAL/);
-  const before = stolen.ball.y;
+  const thief = stolen.players.find(p => p.team === 0 && p.slot === 0);
+  assert.equal(stolen.ball.x, thief.x + 22, "stolen ball should be held in front of the thief");
+  assert.equal(stolen.ball.y, thief.y - 74, "stolen ball should stay at hand height");
   game.physics();
-  game.physics();
-  assert.notEqual(game.state().ball.y, before, "the stolen ball should follow the new owner's active charge");
+  const next = game.state();
+  assert.equal(next.ball.x, thief.x + 22, "ball should follow the thief's previous-frame position");
+  assert.equal(next.ball.y, thief.y - 74, "ball should follow the thief vertically");
 });
 
 test("a CPU steal resets its shot timer before releasing the stolen ball", () => {
@@ -335,8 +338,9 @@ test("a CPU steal resets its shot timer before releasing the stolen ball", () =>
   assert.equal(game.state().ball.owner, 1);
   assert.equal(game.state().chargeOwner, 1);
   assert.equal(game.state().aiClock, 0);
-  game.physics();
-  assert.equal(game.state().chargeOwner, 1, "CPU must not instantly release a freshly stolen ball");
+  for (let i = 0; i < 20; i++) game.physics();
+  assert.equal(game.state().chargeOwner, 1, "CPU must keep charging after a steal");
+  assert.equal(game.state().aiClock, 20, "CPU should use a fresh post-steal shot timer");
 });
 
 test("a held ball cannot score by crossing the hoop height without a release", () => {
