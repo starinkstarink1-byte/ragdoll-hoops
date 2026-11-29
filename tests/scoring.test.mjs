@@ -39,6 +39,7 @@ function createGame() {
     globalThis.__test = {
       physics, point, reset,
       setActive(value) { active = value; },
+      setRimTouchAge(value) { rimTouchAge = value; },
       setBall(values) { Object.assign(ball, values); },
       setPlayersAway() {
         players[0].x = 250; players[0].y = 400;
@@ -46,7 +47,7 @@ function createGame() {
       },
       state() {
         return {
-          score: [...score], active, ball: { ...ball },
+          score: score.join(","), active, ball: { ...ball },
           rimTouchAge, roundTimer, time,
         };
       },
@@ -86,6 +87,17 @@ test("rim contact is detected and a rim graze does not score", () => {
   game.physics();
   assert.equal(game.state().rimTouchAge, 0);
   assert.deepEqual(Array.from(game.state().score), [0, 0]);
+});
+
+test("the one-step rim-contact grace window blocks an immediate crossing", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setRimTouchAge(0);
+  game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().score, "0,0");
+  assert.equal(game.state().rimTouchAge, 1);
 });
 
 test("the backboard collision sends an incoming ball back toward the court", () => {
