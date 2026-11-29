@@ -29,26 +29,27 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pi
 </style></head><body><main class="app">
 <header class="top"><div class="brand">BASKET <span>HOOPS!</span></div><div class="tag">RAGDOLL ARCADE · 2 PLAYER MAYHEM</div></header>
 <section class="score"><div class="team blue"><span id="s1">0</span><small>BLUE CREW</small></div><div class="vs" id="modeLabel">FIRST<br>TO 5</div><div class="team red"><span id="s2">0</span><small id="redLabel">RED CREW</small></div></section>
-<div class="arena"><canvas id="game" width="320" height="180"></canvas><div class="overlay" id="overlay"><div class="panel"><h1>OWN THE <span style="color:#fbbf24">COURT.</span></h1><p>One button. Two floppy teammates. Jump, swing, steal, block — then release on the green window for a perfect shot or rise for a dunk.</p><div class="modes"><button class="btn" id="solo">1 PLAYER · VS CPU</button><button class="btn alt" id="duo">2 PLAYERS · LOCAL</button></div><div class="hint">BLUE: PRESS W TO JUMP + SWING · RELEASE TO SHOOT<br>RED (2P): PRESS ↑ TO JUMP + SWING · RELEASE TO SHOOT<br>Both teammates react together · Hit the green timing window. No movement keys.</div></div></div></div>
+<div class="arena"><canvas id="game" width="320" height="180"></canvas><div class="overlay" id="overlay"><div class="panel"><h1>OWN THE <span style="color:#fbbf24">COURT.</span></h1><p>One button. Two floppy teammates. Jump, swing, steal, block — then release on the green window for a perfect shot or rise for a dunk.</p><div class="modes"><button class="btn" id="solo">1 PLAYER · VS CPU</button><button class="btn alt" id="duo">2 PLAYERS · LOCAL</button><button class="btn alt" id="classic">CLASSIC CUP · 8 TEAMS</button><button class="btn" id="ucl">CHAMPIONS LEAGUE · GROUPS + KNOCKOUT</button></div><div class="hint">BLUE: PRESS W TO JUMP + SWING · RELEASE TO SHOOT<br>RED (2P): PRESS ↑ TO JUMP + SWING · RELEASE TO SHOOT<br>Both teammates react together · Hit the green timing window. No movement keys.</div></div></div></div>
 <div class="hud"><span id="status">TIP OFF! · TIME YOUR RELEASE</span><span><b id="round">MATCH 1</b> · <b id="timer">60</b>s</span></div>
 <div class="controls"><div class="control"><b>BLUE · W</b>PRESS W · JUMP / STEAL / BLOCK · RELEASE ON GREEN<div class="meter"><i id="blueMeter"></i></div></div><div class="control"><b>RED · ↑</b>PRESS ↑ · JUMP / STEAL / BLOCK · RELEASE ON GREEN<div class="meter"><i id="redMeter"></i></div></div></div>
 </main>
 <script>
-const c=document.querySelector('#game'),ctx=c.getContext('2d'),$=id=>document.getElementById(id),W=960,H=540,FLOOR=485;ctx.scale(1/3,1/3);
-let keys={},score=[0,0],round=1,time=60,active=false,last=0,shake=0,flash=0,overtime=false,mode='duo',aiClock=0,aiShotCooldown=0,chargeOwner=-1,charge=0,chargeKeys=[false,false],shotFlash=0,releaseGradeFlash=0;
+const c=document.querySelector('#game'),ctx=c.getContext('2d'),$=id=>document.getElementById(id),W=960,H=540,FLOOR=485;ctx.scale(1/3,1/3);const mainMenuMarkup=$('overlay').innerHTML;
+let keys={},score=[0,0],round=1,time=60,active=false,last=0,shake=0,flash=0,overtime=false,mode='duo',aiClock=0,aiShotCooldown=0,chargeOwner=-1,charge=0,chargeKeys=[false,false],shotFlash=0,releaseGradeFlash=0,tournament=null;
 const players=[{x:185,y:443,vx:0,vy:0,dir:1,team:0,slot:0,jump:false,lean:0,stun:0,pose:0,charge:0,arm:0,rot:0,rotV:0,armAngle:0,legAngle:0},{x:285,y:443,vx:0,vy:0,dir:1,team:0,slot:1,jump:false,lean:0,stun:0,pose:0,charge:0,arm:0,rot:0,rotV:0,armAngle:0,legAngle:0},{x:775,y:443,vx:0,vy:0,dir:-1,team:1,slot:0,jump:false,lean:0,stun:0,pose:0,charge:0,arm:0,rot:0,rotV:0,armAngle:0,legAngle:0},{x:675,y:443,vx:0,vy:0,dir:-1,team:1,slot:1,jump:false,lean:0,stun:0,pose:0,charge:0,arm:0,rot:0,rotV:0,armAngle:0,legAngle:0}];
 let ball={x:480,y:230,vx:3,vy:-2,r:19,spin:0,owner:-1};
 let rimTouchAge=999,roundTimer=null;
 const gravity=.48,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const targetX=i=>i===0?860:100;const teamPlayers=i=>players.filter(p=>p.team===i);const nearestPlayer=i=>teamPlayers(i).sort((a,b)=>Math.hypot(ball.x-a.x,ball.y-(a.y-30))-Math.hypot(ball.x-b.x,ball.y-(b.y-30)))[0];
 function reset(){if(roundTimer){clearTimeout(roundTimer);roundTimer=null}rimTouchAge=999;keys={};chargeOwner=-1;charge=0;chargeKeys=[false,false];players.forEach(p=>{p.x=p.team===0?(p.slot===0?185:285):(p.slot===0?775:675);p.y=443;p.vx=0;p.vy=0;p.jump=false;p.lean=0;p.stun=0;p.pose=0;p.charge=0;p.arm=0;p.rot=0;p.rotV=0;p.armAngle=0;p.legAngle=0});ball={x:480,y:230,vx:(Math.random()>.5?1:-1)*3,vy:-2,r:19,spin:0,owner:-1};}
-function start(nextMode){mode=nextMode;$('blueMeter').style.width='0%';$('redMeter').style.width='0%';score=[0,0];round=1;time=60;overtime=false;aiClock=0;aiShotCooldown=0;$('timer').textContent=time;$('s1').textContent=0;$('s2').textContent=0;$('round').textContent='MATCH 1';$('modeLabel').textContent=mode==='solo'?'BLUE VS CPU':'FIRST TO 5';$('redLabel').textContent=mode==='solo'?'CPU CREW':'RED CREW';reset();active=true;$('overlay').style.display='none';$('status').textContent='JUMP · CONTEST · RELEASE ON GREEN';}
+function start(nextMode){mode=nextMode;$('blueMeter').style.width='0%';$('redMeter').style.width='0%';score=[0,0];round=1;time=60;overtime=false;aiClock=0;aiShotCooldown=0;$('timer').textContent=time;$('s1').textContent=0;$('s2').textContent=0;$('round').textContent='MATCH 1';$('modeLabel').textContent=tournament?(tournament.type==='ucl'?'UCL':'CUP'):(mode==='solo'?'BLUE VS CPU':'FIRST TO 5');$('redLabel').textContent=tournament?tournament.currentOpponent:(mode==='solo'?'CPU CREW':'RED CREW');reset();active=true;$('overlay').style.display='none';$('status').textContent=tournament?(tournament.stage+' · VS '+tournament.currentOpponent):'JUMP · CONTEST · RELEASE ON GREEN';}
 function jump(i){if(!active)return;teamPlayers(i).forEach((p,n)=>{if(p.y>FLOOR-75&&!p.jump){p.vy=-(n===0?12.5:11.2);p.jump=true;p.vx+=p.dir*(n===0?1.15:.75)+(Math.random()-.5)*2.2;p.rotV+=(Math.random()-.5)*.2;p.armAngle=(Math.random()-.5)*.9;p.legAngle=(Math.random()-.5)*.55;p.pose=.45;p.arm=1}})}
 function hasBall(i){return ball.owner===i}
 function beginCharge(i){if(!active||chargeOwner!==-1)return;const p=nearestPlayer(i),d=Math.hypot(ball.x-p.x,ball.y-(p.y-32));if(ball.owner===i||d<86){ball.owner=i;chargeOwner=i;charge=0;teamPlayers(i).forEach(q=>q.charge=0);$('status').textContent=(i===0?'BLUE':'RED')+' · READY · RELEASE ON GREEN';}}
 function releaseShot(i){if(chargeOwner!==i)return;const p=nearestPlayer(i),tx=targetX(i),dir=Math.sign(tx-p.x)||p.dir,phase=(performance.now()/1000*1.35)%1,dist=Math.abs(phase-.72),grade=dist<.055?'PERFECT':dist<.14?'GOOD':'EARLY / LATE',quality=grade==='PERFECT'?1:grade==='GOOD'?.72:.38,atRim=Math.abs(tx-p.x)<115&&p.y<FLOOR-65,isDunk=atRim;ball.owner=-1;if(isDunk){ball.x=tx-dir*3;ball.y=205;ball.vx=dir*1.8;ball.vy=9.5;p.vy=-8;p.jump=true;p.rotV+=dir*.12;shotReleaseGrade='DUNK';}else{ball.x=p.x+dir*22;ball.y=p.y-76;ball.vx=dir*(7.4+quality*2.6)+p.vx*.35;ball.vy=-(7.8+quality*3.2);ball.spin=dir*(.12+quality*.12);shotReleaseGrade=grade;}p.vx-=dir*1.1;p.pose=.7;p.arm=0;p.armAngle=dir*.25;if(i===1)aiShotCooldown=80;chargeOwner=-1;charge=0;teamPlayers(i).forEach(q=>q.charge=0);$('blueMeter').style.width='0%';$('redMeter').style.width='0%';$('blueMeter').style.marginLeft='0';$('redMeter').style.marginLeft='0';shotFlash=12;releaseGradeFlash=40;$('status').textContent=(i===0?'BLUE':'RED')+' · '+shotReleaseGrade+(shotReleaseGrade==='DUNK'?'!':' SHOT');}
 
-$('solo').onclick=()=>start('solo');$('duo').onclick=()=>start('duo');
+function bindMenuButtons(){$('solo').onclick=()=>{tournament=null;start('solo')};$('duo').onclick=()=>{tournament=null;start('duo')};$('classic').onclick=()=>startTournament('classic');$('ucl').onclick=()=>startTournament('ucl')}
+bindMenuButtons();
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup',' '].includes(k))e.preventDefault();if(!keys[k]){if(k==='w'){jump(0);beginCharge(0)}if(k==='arrowup'&&mode==='duo'){jump(1);beginCharge(1)}}keys[k]=true;});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;if(k==='w')releaseShot(0);if(k==='arrowup'&&mode==='duo')releaseShot(1);});
 addEventListener('blur',()=>{keys={};if(chargeOwner!==-1)releaseShot(chargeOwner)});
@@ -73,8 +74,57 @@ if(!active)return;ball.vx=clamp(ball.vx,-17,17);ball.vy=clamp(ball.vy,-17,17);
 time-=1/60;if(time<=0){if(score[0]!==score[1]){finishGame(score[0]>score[1]?0:1);return}else{overtime=true;time=60;$('status').textContent='OVERTIME · NEXT BUCKET WINS'}}$('timer').textContent=Math.ceil(time);
 if(chargeOwner!==-1){const meterPhase=(performance.now()/1000*1.35)%1,pos=(meterPhase*96)+'%';$('blueMeter').style.marginLeft=chargeOwner===0?pos:'0';$('redMeter').style.marginLeft=chargeOwner===1?pos:'0';}
 }
-function finishGame(i){active=false;$('blueMeter').style.width='0%';$('redMeter').style.width='0%';$('status').textContent=(i===0?'BLUE':'RED')+' WINS!';$('overlay').style.display='grid';$('overlay').innerHTML='<div class="panel"><h1><span style="color:'+(i===0?'#60a5fa':'#fb7185')+'">'+(i===0?'BLUE':'RED')+'</span><br>WINS!</h1><p>Final score: '+score[0]+' — '+score[1]+'</p><button class="btn" id="again">REMATCH</button></div>';$('again').onclick=()=>start(mode)}
+function finishGame(i){active=false;$('blueMeter').style.width='0%';$('redMeter').style.width='0%';if(tournament){tournamentResult(i);return}$('status').textContent=(i===0?'BLUE':'RED')+' WINS!';$('overlay').style.display='grid';$('overlay').innerHTML='<div class="panel"><h1><span style="color:'+(i===0?'#60a5fa':'#fb7185')+'">'+(i===0?'BLUE':'RED')+'</span><br>WINS!</h1><p>Final score: '+score[0]+' — '+score[1]+'</p><button class="btn" id="again">REMATCH</button></div>';$('again').onclick=()=>start(mode)}
 function point(i){if(!active)return;score[i]++;$('s1').textContent=score[0];$('s2').textContent=score[1];active=false;flash=50;shake=12;chargeOwner=-1;charge=0;players.forEach(p=>p.charge=0);$('status').textContent=(i===0?'BLUE':'RED')+' SCORES!';if(overtime||score[i]>=5){finishGame(i)}else{round++;$('round').textContent='MATCH '+round;roundTimer=setTimeout(()=>{roundTimer=null;reset();active=true},1200)}}
+function showTournamentPanel(title,copy,buttonText,onClick){
+  active=false;$('overlay').style.display='grid';
+  $('overlay').innerHTML='<div class="panel"><h1>'+title+'</h1><p>'+copy+'</p><div class="hint">'+(tournament?('TOURNAMENT · '+tournament.stage+'<br>BLUE CREW · '+tournament.wins+' W / '+tournament.losses+' L'):'')+'</div><button class="btn" id="tourneyNext">'+buttonText+'</button><button class="btn alt" id="tourneyMenu">MAIN MENU</button></div>';
+  $('tourneyNext').onclick=onClick;$('tourneyMenu').onclick=showMainMenu;
+}
+function showMainMenu(){tournament=null;active=false;$('overlay').style.display='grid';$('overlay').innerHTML=mainMenuMarkup;bindMenuButtons();$('status').textContent='TIP OFF! · TIME YOUR RELEASE'}
+function launchTournamentMatch(){if(!tournament)return;start('solo');$('modeLabel').textContent=tournament.type==='ucl'?'UCL': 'CUP';$('redLabel').textContent=tournament.currentOpponent;$('round').textContent=tournament.type==='ucl'?(tournament.stage==='GROUP STAGE'?'GROUP '+(tournament.matchIndex+1)+'/3':tournament.stage):tournament.stage;$('status').textContent=tournament.stage+' · VS '+tournament.currentOpponent;}
+function shuffledTeams(list){const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function startTournament(type){
+  if(type==='classic'){const opponents=shuffledTeams(['NORTH CITY','RED STARS','RIVER FC','METRO UNITED','HARBOR SC','ROYAL CLUB','EASTSIDE FC']);tournament={type:'classic',stage:'QUARTER-FINAL',stageIndex:0,currentOpponent:opponents[0],opponents,wins:0,losses:0};}
+  else{
+    const groupA=['BLUE CREW','NORTH CITY','RIVER FC','METRO UNITED'],groupB=['RED STARS','HARBOR SC','ROYAL CLUB','EASTSIDE FC'];
+    tournament={type:'ucl',stage:'GROUP STAGE',matchIndex:0,currentOpponent:groupA[1],groupA,groupB,groupPoints:0,groupResults:[],wins:0,losses:0,semiOpponent:'',finalOpponent:''};
+  }
+  launchTournamentMatch();
+}
+function finishTournament(title,copy){const old=tournament;tournament=null;showTournamentPanel(title,copy,'MAIN MENU',showMainMenu);$('tourneyNext').textContent='RETURN TO MENU';}
+function tournamentResult(winner){
+  const won=winner===0;if(won)tournament.wins++;else tournament.losses++;
+  if(tournament.type==='classic'){
+    if(!won){finishTournament('ELIMINATED','Blue Crew is out of the Classic Cup. Final score: '+score[0]+' — '+score[1]+'.');return}
+    tournament.stageIndex++;
+    if(tournament.stageIndex>=3){finishTournament('CUP CHAMPIONS!','Blue Crew wins the Classic Cup after three knockout rounds.');return}
+    tournament.stage=tournament.stageIndex===1?'SEMI-FINAL':'FINAL';tournament.currentOpponent=tournament.opponents[tournament.stageIndex];
+    showTournamentPanel('YOU ADVANCE!',tournament.stage+' · NEXT OPPONENT: '+tournament.currentOpponent,'NEXT MATCH',launchTournamentMatch);return;
+  }
+  if(tournament.stage==='GROUP STAGE'){
+    tournament.groupResults.push(won?'W':'L');if(won)tournament.groupPoints+=3;
+    tournament.matchIndex++;
+    if(tournament.matchIndex<3){tournament.currentOpponent=tournament.groupA[tournament.matchIndex+1];showTournamentPanel(won?'THREE POINTS!':'NEXT FIXTURE', 'Group match '+tournament.matchIndex+' of 3 complete. Group points: '+tournament.groupPoints+'. Next: '+tournament.currentOpponent,'NEXT GROUP MATCH',launchTournamentMatch);return}
+    const a=tournament.groupA.map((team,index)=>({team,points:index===0?tournament.groupPoints:0}));
+    for(let i=1;i<a.length;i++)for(let j=i+1;j<a.length;j++)a[Math.random()<.5?i:j].points+=3;
+    a.sort((x,y)=>y.points-x.points);
+    const rank=a.findIndex(row=>row.team==='BLUE CREW')+1;
+    if(rank>2){finishTournament('GROUP STAGE EXIT','Blue Crew finished '+rank+'th in Group A with '+tournament.groupPoints+' points.');return}
+    const b=tournament.groupB.map(team=>({team,points:0}));
+    for(let i=0;i<b.length;i++)for(let j=i+1;j<b.length;j++)b[Math.random()<.5?i:j].points+=3;
+    b.sort((x,y)=>y.points-x.points);
+    tournament.stage='SEMI-FINAL';tournament.semiOpponent=rank===1?b[1].team:b[0].team;tournament.finalOpponent=(rank===1?a[1].team:a[0].team);
+    $('status').textContent='QUALIFIED · '+rank+' IN GROUP A';
+    showTournamentPanel('KNOCKOUT QUALIFIED!','Blue Crew finished '+rank+' in Group A. Semi-final opponent: '+tournament.semiOpponent+'.','PLAY SEMI-FINAL',launchTournamentMatch);tournament.currentOpponent=tournament.semiOpponent;return;
+  }
+  if(tournament.stage==='SEMI-FINAL'){
+    if(!won){finishTournament('SEMI-FINAL EXIT','Blue Crew reached the semi-finals but did not qualify for the final.');return}
+    tournament.stage='FINAL';tournament.currentOpponent=tournament.finalOpponent;
+    showTournamentPanel('FINALISTS!','One match remains. The Champions League trophy is within reach.','PLAY THE FINAL',launchTournamentMatch);return;
+  }
+  if(tournament.stage==='FINAL'){if(won)finishTournament('CHAMPIONS OF EUROPE!','Blue Crew wins the Champions League!');else finishTournament('RUNNERS-UP','Blue Crew finishes second in the Champions League.');}
+}
 function drawCourt(){
   // Pixel-art outdoor street court with a true two-vanishing-point floor.
   ctx.fillStyle='#78c9e8';ctx.fillRect(0,0,W,H);
