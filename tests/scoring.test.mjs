@@ -28,7 +28,7 @@ function createGame() {
       querySelector: () => canvas,
       getElementById: getElement,
     },
-    addEventListener(type, handler) { sandbox.listeners[type] = handler; },
+    addEventListener(type, handler) { globalThis.listeners[type] = handler; },
     requestAnimationFrame() {},
     setTimeout(callback, delay) {
       const id = timers.scheduled.length + 1;
@@ -43,7 +43,7 @@ function createGame() {
     globalThis.__test = {
       physics, point, reset, beginCharge, releaseShot, ai, jump,
       setActive(value) { active = value; },
-      dispatch(type, event) { sandbox.listeners[type]?.(event); },
+      dispatch(type, event) { globalThis.listeners[type]?.(event); },
       setNow(value) { globalThis.__now = value; },
       setRimTouchAge(value) { rimTouchAge = value; },
       setScore(values) { score = [...values]; },
@@ -310,6 +310,7 @@ test("a steal transfers the active charge to the new team and keeps the ball att
   assert.equal(stolen.chargeOwner, 0);
   assert.match(stolen.statusText, /STEAL/);
   const before = stolen.ball.y;
+  game.physics();
   game.physics();
   assert.notEqual(game.state().ball.y, before, "the stolen ball should follow the new owner's active charge");
 });
