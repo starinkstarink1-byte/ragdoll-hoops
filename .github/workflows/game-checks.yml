@@ -4,7 +4,8 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/hoop-physics-scoring]
+    branches: [main, "feature/**"]
+  workflow_dispatch:
 
 jobs:
   scoring-and-physics:
