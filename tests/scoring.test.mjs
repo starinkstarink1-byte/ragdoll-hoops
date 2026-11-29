@@ -42,7 +42,7 @@ function createGame() {
   vm.runInContext("globalThis.addEventListener = (type, handler) => { globalThis.listeners[type] = handler; };", context);
   const instrumented = source + `
     globalThis.__test = {
-      physics, point, reset, beginCharge, releaseShot, ai, jump, startTournament, launchTournamentMatch, finishGame,
+      physics, point, reset, beginCharge, releaseShot, ai, jump, startTournament, launchTournamentMatch, finishGame, handleBallOut, chooseMutation,
       setActive(value) { active = value; },
       dispatch(type, event) { globalThis.listeners[type]?.(event); },
       setNow(value) { globalThis.__now = value; },
@@ -53,6 +53,7 @@ function createGame() {
       setMode(value) { mode = value; },
       setAiClock(value) { aiClock = value; },
       setBall(values) { Object.assign(ball, values); },
+      setMutation(id) { mutation = MUTATIONS.find(m => m.id === id) || MUTATIONS[0]; },
       setPlayerPosition(i, x, y) { players[i].x = x; players[i].y = y; },
       setPlayersAway() {
         players[0].x = 250; players[0].y = 400;
@@ -61,7 +62,7 @@ function createGame() {
       setPlayersGrounded() { players.forEach(p => { p.y = 443; p.vy = 0; p.jump = false; }); },
       state() {
         return {
-          score: score.join(","), active, ball: { ...ball }, chargeOwner, charge, mode, aiShotCooldown, aiClock, tournament: tournament ? JSON.parse(JSON.stringify(tournament)) : null,
+          score: score.join(","), active, ball: { ...ball }, chargeOwner, charge, mode, aiShotCooldown, aiClock, tournament: tournament ? JSON.parse(JSON.stringify(tournament)) : null, mutation: {id:mutation.id,name:mutation.name,points:mutation.points,gravity:mutation.gravity,friction:mutation.friction}, roundIndex,
           players: players.map(p => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, team: p.team, slot: p.slot, jump: p.jump, arm: p.arm })),
           statusText: document.getElementById("status").textContent,
           rimTouchAge, roundTimer, time, overtime,
@@ -470,4 +471,55 @@ test("Champions League advances group qualifiers to a semi-final and final", () 
   game.finishGame(0);
   assert.equal(game.state().tournament, null);
   assert.match(game.state().overlayHtml, /CHAMPIONS OF EUROPE/);
+});
+
+
+test("court rotation and smooth rendering are enabled without pixel scaling", () => {
+  assert.match(html, /width="540" height="960"/);
+  assert.match(html, /ctx\.rotate\(Math\.PI\/2\)/);
+  assert.doesNotMatch(html, /image-rendering:\s*pixelated/);
+  assert.doesNotMatch(source, /ctx\.scale\(1\/3,1\/3\)/);
+});
+
+test("round mutations include normal, ice, heavy, low gravity, long arms and double points", () => {
+  const { game } = createGame();
+  game.chooseMutation();
+  const state = game.state();
+  assert.ok(["normal","ice","heavy","moon","longarms","giants","double"].includes(state.mutation.id));
+});
+
+test("a ball leaving the rotated court restarts the rally without awarding a point", () => {
+  const { game, timers } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: -30, y: 220, vx: -8, vy: -1 });
+  game.physics();
+  assert.equal(game.state().score, "0,0");
+  assert.equal(game.state().active, false);
+  assert.match(game.state().statusText, /BALL OUT/);
+  assert.equal(timers.scheduled.at(-1).delay, 950);
+});
+
+test("a double-points mutation awards two points for a clean basket", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  game.setMutation("double");
+  game.physics();
+  assert.equal(game.state().score, "0,2");
+});
+
+test("released shots travel toward the opposing hoop on a stable ballistic arc", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setPlayerPosition(0, 260, 400);
+  game.setBall({ x: 260, y: 368, vx: 0, vy: 0, owner: -1 });
+  game.beginCharge(0);
+  game.releaseShot(0);
+  const ball = game.state().ball;
+  assert.ok(ball.vx > 0, "blue shot must travel toward the right-side hoop");
+  assert.ok(ball.vy < 0, "shot must rise before descending through the rim");
+  assert.equal(game.state().chargeOwner, -1);
 });
