@@ -13,7 +13,7 @@ function createGame() {
   const getElement = (id) => {
     if (!elements.has(id)) elements.set(id, {
       textContent: "", innerHTML: "", style: {}, onclick: null, listeners: {},
-      addEventListener(type, handler) { this.listeners[type] = handler; },
+      addEventListener() {},
       setPointerCapture() {},
     });
     return elements.get(id);
@@ -39,6 +39,7 @@ function createGame() {
     console,
   };
   const context = vm.createContext(sandbox);
+  vm.runInContext("globalThis.addEventListener = (type, handler) => { globalThis.listeners[type] = handler; };", context);
   const instrumented = source + `
     globalThis.__test = {
       physics, point, reset, beginCharge, releaseShot, ai, jump,
