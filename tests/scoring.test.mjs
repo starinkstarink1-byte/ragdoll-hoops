@@ -18,9 +18,11 @@ function createGame() {
     });
     return elements.get(id);
   };
-  const canvas = { getContext: () => ({}) };
+  const canvas = { getContext: () => ({ scale() {} }) };
   const timers = { scheduled: [], cleared: [] };
+  let fakeNow = 0;
   const sandbox = {
+    performance: { now: () => fakeNow },
     document: {
       querySelector: () => canvas,
       getElementById: getElement,
@@ -38,8 +40,9 @@ function createGame() {
   const context = vm.createContext(sandbox);
   const instrumented = source + `
     globalThis.__test = {
-      physics, point, reset, beginCharge, releaseShot, tryDunk, ai,
+      physics, point, reset, beginCharge, releaseShot, tryDunk, ai, jump,
       setActive(value) { active = value; },
+      setNow(value) { fakeNow = value; },
       setRimTouchAge(value) { rimTouchAge = value; },
       setScore(values) { score = [...values]; },
       setTime(value) { time = value; },
@@ -55,7 +58,7 @@ function createGame() {
       state() {
         return {
           score: score.join(","), active, ball: { ...ball }, chargeOwner, charge, mode, aiShotCooldown,
-          players: players.map(p => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy })),
+          players: players.map(p => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, team: p.team, slot: p.slot, jump: p.jump, arm: p.arm })),
           statusText: document.getElementById("status").textContent,
           rimTouchAge, roundTimer, time, overtime,
           overlayHtml: document.getElementById("overlay").innerHTML,
@@ -343,4 +346,36 @@ test("Q outside dunk range releases the charged jumper instead of freezing posse
   assert.ok(state.ball.vx > 0, "out-of-range Q should release toward the hoop");
   assert.ok(state.ball.vy < 0, "released jumper should travel upward");
   assert.match(state.statusText, /JUMPER/);
+});
+
+
+test("each team has two players and one jump input moves both together", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.jump(0);
+  const blue = game.state().players.filter(p => p.team === 0);
+  assert.equal(blue.length, 2);
+  assert.ok(blue.every(p => p.vy < 0 && p.jump && p.arm > 0));
+});
+
+test("shot release uses a green timing window instead of a power threshold", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 250, y: 370, vx: 0, vy: 0 });
+  game.beginCharge(0);
+  game.setNow((.72 / 1.35) * 1000);
+  game.releaseShot(0);
+  assert.match(game.state().statusText, /PERFECT SHOT/);
+});
+
+test("a jumping team member can steal a nearby opponent-owned ball", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setBall({ x: 210, y: 410, vx: 0, vy: 0, owner: 1 });
+  game.setPlayerPosition(0, 200, 443);
+  game.jump(0);
+  game.physics();
+  assert.equal(game.state().ball.owner, 0);
+  assert.match(game.state().statusText, /STEAL/);
 });
