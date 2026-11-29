@@ -37,7 +37,7 @@ if(ball.y<ball.r){ball.y=ball.r;ball.vy*=-.8}
  const nearestY=clamp(ball.y,150,220), dx=ball.x-boardX, dy=ball.y-nearestY;
  const bd=Math.hypot(dx,dy), boardLimit=ball.r+4;
  if(bd<boardLimit){
-  const nx=bd>0?dx/bd:(side===0?-1:1), ny=bd>0?dy/bd:0;
+  const nx=bd>0?dx/bd:(side===0?1:-1), ny=bd>0?dy/bd:0;
   ball.x=boardX+nx*boardLimit;ball.y=nearestY+ny*boardLimit;
   const vn=ball.vx*nx+ball.vy*ny;
   if(vn<0){ball.vx-=1.65*vn*nx;ball.vy-=1.65*vn*ny}
