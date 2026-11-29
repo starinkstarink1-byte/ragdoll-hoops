@@ -46,6 +46,7 @@ function createGame() {
       setOvertime(value) { overtime = value; },
       setMode(value) { mode = value; },
       setBall(values) { Object.assign(ball, values); },
+      setPlayerPosition(i, x, y) { players[i].x = x; players[i].y = y; },
       setPlayersAway() {
         players[0].x = 250; players[0].y = 400;
         players[1].x = 700; players[1].y = 400;
@@ -312,7 +313,8 @@ test("a close-range dunk sends the ball down through the attacking rim", () => {
   game.setActive(true);
   game.setPlayersAway();
   game.setPlayersGrounded();
-  game.setBall({ x: 250, y: 413, vx: 0, vy: 0 });
+  game.setPlayerPosition(0, 780, 443);
+  game.setBall({ x: 780, y: 413, vx: 0, vy: 0 });
   game.tryDunk(0);
   const state = game.state();
   assert.equal(state.ball.owner, -1);
