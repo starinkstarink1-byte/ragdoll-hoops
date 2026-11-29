@@ -11,7 +11,7 @@
 </main>
 <script>
 const c=document.querySelector('#game'),ctx=c.getContext('2d'),$=id=>document.getElementById(id),W=960,H=540,FLOOR=485;
-let keys={},score=[0,0],round=1,time=60,active=false,last=0,shake=0,flash=0,overtime=false,mode='duo',aiClock=0,chargeOwner=-1,charge=0,chargeKeys=[false,false],shotFlash=0;
+let keys={},score=[0,0],round=1,time=60,active=false,last=0,shake=0,flash=0,overtime=false,mode='duo',aiClock=0,aiShotCooldown=0,chargeOwner=-1,charge=0,chargeKeys=[false,false],shotFlash=0;
 const players=[
 {x:185,y:443,vx:0,vy:0,dir:1,color:'#60a5fa',dark:'#2563eb',jump:false,lean:0,stun:0,pose:0,charge:0},
 {x:775,y:443,vx:0,vy:0,dir:-1,color:'#fb7185',dark:'#e11d48',jump:false,lean:0,stun:0,pose:0,charge:0}
@@ -21,17 +21,17 @@ let rimTouchAge=999,roundTimer=null;
 const gravity=.48,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const targetX=i=>i===0?860:100;
 function reset(){if(roundTimer){clearTimeout(roundTimer);roundTimer=null}rimTouchAge=999;keys={};chargeOwner=-1;charge=0;chargeKeys=[false,false];players[0].x=185;players[1].x=775;players.forEach(p=>{p.y=443;p.vx=0;p.vy=0;p.jump=false;p.lean=0;p.stun=0;p.pose=0;p.charge=0});ball={x:480,y:230,vx:(Math.random()>.5?1:-1)*3,vy:-2,r:19,spin:0,owner:-1};}
-function start(nextMode){mode=nextMode;score=[0,0];round=1;time=60;overtime=false;aiClock=0;$('timer').textContent=time;$('s1').textContent=0;$('s2').textContent=0;$('round').textContent='MATCH 1';$('modeLabel').textContent=mode==='solo'?'BLUE VS CPU':'FIRST TO 5';$('redLabel').textContent=mode==='solo'?'CPU CREW':'RED CREW';reset();active=true;$('overlay').style.display='none';$('status').textContent='GET OPEN · BUILD YOUR SHOT';}
+function start(nextMode){mode=nextMode;score=[0,0];round=1;time=60;overtime=false;aiClock=0;aiShotCooldown=0;$('timer').textContent=time;$('s1').textContent=0;$('s2').textContent=0;$('round').textContent='MATCH 1';$('modeLabel').textContent=mode==='solo'?'BLUE VS CPU':'FIRST TO 5';$('redLabel').textContent=mode==='solo'?'CPU CREW':'RED CREW';reset();active=true;$('overlay').style.display='none';$('status').textContent='GET OPEN · BUILD YOUR SHOT';}
 function jump(i){const p=players[i];if(!active)return;if(p.y>FLOOR-75&&!p.jump){p.vy=-12.5;p.jump=true;p.vx+=p.dir*1.4;p.pose=.3}}
 function hasBall(i){return ball.owner===i}
 function beginCharge(i){if(!active||chargeOwner!==-1)return;const p=players[i],d=Math.hypot(ball.x-p.x,ball.y-(p.y-32));if(ball.owner===i||d<83){ball.owner=i;chargeOwner=i;charge=0;p.charge=0;$('status').textContent=(i===0?'BLUE':'RED')+' · SHOT CHARGING';}}
-function releaseShot(i){if(chargeOwner!==i)return;const p=players[i],power=clamp(charge,0,1),tx=targetX(i),dx=tx-p.x,dir=Math.sign(dx)||p.dir;ball.owner=-1;ball.x=p.x+dir*30;ball.y=p.y-78;ball.vx=dir*(7.2+power*6.8)+p.vx*.45;ball.vy=-(7.5+power*5.8);ball.spin=dir*(.08+power*.2);p.vx-=dir*1.4;p.pose=.7;chargeOwner=-1;charge=0;p.charge=0;shotFlash=12;$('status').textContent=(i===0?'BLUE':'RED')+' · JUMPER!';}
+function releaseShot(i){if(chargeOwner!==i)return;const p=players[i],power=clamp(charge,0,1),tx=targetX(i),dx=tx-p.x,dir=Math.sign(dx)||p.dir;ball.owner=-1;ball.x=p.x+dir*30;ball.y=p.y-78;ball.vx=dir*(7.2+power*6.8)+p.vx*.45;ball.vy=-(7.5+power*5.8);ball.spin=dir*(.08+power*.2);p.vx-=dir*1.4;p.pose=.7;if(i===1)aiShotCooldown=80;chargeOwner=-1;charge=0;p.charge=0;shotFlash=12;$('status').textContent=(i===0?'BLUE':'RED')+' · JUMPER!';}
 function tryDunk(i){if(!active)return;const p=players[i],tx=targetX(i),close=Math.abs(tx-p.x)<125&&p.y<FLOOR-15;if(!close){if(ball.owner===i)releaseShot(i);else jump(i);return}if(ball.owner!==i){const d=Math.hypot(ball.x-p.x,ball.y-(p.y-30));if(d>95){jump(i);return}ball.owner=i}ball.owner=-1;const dir=Math.sign(tx-p.x)||p.dir;ball.x=tx-dir*3;ball.y=205;ball.vx=dir*2.2;ball.vy=9.5;p.vy=-8;p.jump=true;p.pose=1;shake=9;flash=10;$('status').textContent=(i===0?'BLUE':'RED')+' · POSTER DUNK!';}
 $('solo').onclick=()=>start('solo');$('duo').onclick=()=>start('duo');
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowleft','arrowright',' ','enter'].includes(k))e.preventDefault();if(!keys[k]){if(k==='w')jump(0);if(k==='arrowup'&&mode==='duo')jump(1);if(k==='e')beginCharge(0);if(k==='enter'&&mode==='duo')beginCharge(1);if(k==='q')tryDunk(0);if(k==='shift'&&mode==='duo')tryDunk(1)}keys[k]=true;});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;if(k==='e')releaseShot(0);if(k==='enter')releaseShot(1);});
 addEventListener('blur',()=>{keys={};if(chargeOwner!==-1)releaseShot(chargeOwner)});
-function ai(){if(mode!=='solo'||!active)return;const p=players[1];if(chargeOwner===1){aiClock++;if(aiClock>52)releaseShot(1);return}const dx=ball.x-p.x;if(Math.abs(dx)>45){keys.arrowleft=dx<0;keys.arrowright=dx>0}else{keys.arrowleft=false;keys.arrowright=false}if(Math.abs(dx)<100&&Math.abs(ball.y-(p.y-30))<100&&chargeOwner===-1){beginCharge(1);aiClock=0}if(ball.y<p.y-80&&Math.abs(dx)<100&&!p.jump)jump(1);}
+function ai(){if(mode!=='solo'||!active)return;const p=players[1];if(chargeOwner===1){aiClock++;if(aiClock>52)releaseShot(1);return}if(aiShotCooldown>0)aiShotCooldown--;const dx=ball.x-p.x;if(Math.abs(dx)>45){keys.arrowleft=dx<0;keys.arrowright=dx>0}else{keys.arrowleft=false;keys.arrowright=false}if(Math.abs(dx)<100&&Math.abs(ball.y-(p.y-30))<100&&chargeOwner===-1&&aiShotCooldown===0){beginCharge(1);aiClock=0}if(ball.y<p.y-80&&Math.abs(dx)<100&&!p.jump)jump(1);}
 function physics(){
 if(!active)return;rimTouchAge++;ai();
 if(chargeOwner!==-1){charge=Math.min(1,charge+.012);players[chargeOwner].charge=charge;const p=players[chargeOwner],dir=Math.sign(targetX(chargeOwner)-p.x)||p.dir;ball.owner=chargeOwner;ball.x=p.x+dir*28;ball.y=p.y-74;}
