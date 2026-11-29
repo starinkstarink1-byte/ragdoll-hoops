@@ -88,7 +88,7 @@ function startTournament(type){
   if(type==='classic'){const opponents=shuffledTeams(['NORTH CITY','RED STARS','RIVER FC','METRO UNITED','HARBOR SC','ROYAL CLUB','EASTSIDE FC']);tournament={type:'classic',stage:'QUARTER-FINAL',stageIndex:0,currentOpponent:opponents[0],opponents,wins:0,losses:0};}
   else{
     const groupA=['BLUE CREW','NORTH CITY','RIVER FC','METRO UNITED'],groupB=['RED STARS','HARBOR SC','ROYAL CLUB','EASTSIDE FC'];
-    tournament={type:'ucl',stage:'GROUP STAGE',matchIndex:0,currentOpponent:groupA[1],groupA,groupB,groupPoints:0,groupResults:[],wins:0,losses:0,semiOpponent:'',finalOpponent:''};
+    tournament={type:'ucl',stage:'GROUP STAGE',matchIndex:0,currentOpponent:groupA[1],groupA,groupB,groupPoints:0,groupOppPoints:[0,0,0],groupResults:[],wins:0,losses:0,semiOpponent:'',finalOpponent:''};
   }
   launchTournamentMatch();
 }
@@ -103,10 +103,10 @@ function tournamentResult(winner){
     showTournamentPanel('YOU ADVANCE!',tournament.stage+' · NEXT OPPONENT: '+tournament.currentOpponent,'NEXT MATCH',launchTournamentMatch);return;
   }
   if(tournament.stage==='GROUP STAGE'){
-    tournament.groupResults.push(won?'W':'L');if(won)tournament.groupPoints+=3;
+    tournament.groupResults.push(won?'W':'L');if(won)tournament.groupPoints+=3;else tournament.groupOppPoints[tournament.matchIndex]+=3;
     tournament.matchIndex++;
     if(tournament.matchIndex<3){tournament.currentOpponent=tournament.groupA[tournament.matchIndex+1];showTournamentPanel(won?'THREE POINTS!':'NEXT FIXTURE', 'Group match '+tournament.matchIndex+' of 3 complete. Group points: '+tournament.groupPoints+'. Next: '+tournament.currentOpponent,'NEXT GROUP MATCH',launchTournamentMatch);return}
-    const a=tournament.groupA.map((team,index)=>({team,points:index===0?tournament.groupPoints:0}));
+    const a=tournament.groupA.map((team,index)=>({team,points:index===0?tournament.groupPoints:tournament.groupOppPoints[index-1]}));
     for(let i=1;i<a.length;i++)for(let j=i+1;j<a.length;j++)a[Math.random()<.5?i:j].points+=3;
     a.sort((x,y)=>y.points-x.points);
     const rank=a.findIndex(row=>row.team==='BLUE CREW')+1;
@@ -114,7 +114,7 @@ function tournamentResult(winner){
     const b=tournament.groupB.map(team=>({team,points:0}));
     for(let i=0;i<b.length;i++)for(let j=i+1;j<b.length;j++)b[Math.random()<.5?i:j].points+=3;
     b.sort((x,y)=>y.points-x.points);
-    tournament.stage='SEMI-FINAL';tournament.semiOpponent=rank===1?b[1].team:b[0].team;tournament.finalOpponent=(rank===1?a[1].team:a[0].team);
+    tournament.stage='SEMI-FINAL';tournament.semiOpponent=rank===1?b[1].team:b[0].team;const otherA=rank===1?a[1].team:a[0].team,otherB=rank===1?b[0].team:b[1].team;tournament.finalOpponent=Math.random()<.5?otherA:otherB;
     $('status').textContent='QUALIFIED · '+rank+' IN GROUP A';
     showTournamentPanel('KNOCKOUT QUALIFIED!','Blue Crew finished '+rank+' in Group A. Semi-final opponent: '+tournament.semiOpponent+'.','PLAY SEMI-FINAL',launchTournamentMatch);tournament.currentOpponent=tournament.semiOpponent;return;
   }
