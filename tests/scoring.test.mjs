@@ -12,8 +12,9 @@ function createGame() {
   const elements = new Map();
   const getElement = (id) => {
     if (!elements.has(id)) elements.set(id, {
-      textContent: "", innerHTML: "", style: {}, onclick: null,
-      addEventListener() {},
+      textContent: "", innerHTML: "", style: {}, onclick: null, listeners: {},
+      addEventListener(type, handler) { this.listeners[type] = handler; },
+      setPointerCapture() {},
     });
     return elements.get(id);
   };
@@ -40,6 +41,9 @@ function createGame() {
       physics, point, reset,
       setActive(value) { active = value; },
       setRimTouchAge(value) { rimTouchAge = value; },
+      setScore(values) { score = [...values]; },
+      setTime(value) { time = value; },
+      setOvertime(value) { overtime = value; },
       setBall(values) { Object.assign(ball, values); },
       setPlayersAway() {
         players[0].x = 250; players[0].y = 400;
@@ -48,7 +52,9 @@ function createGame() {
       state() {
         return {
           score: score.join(","), active, ball: { ...ball },
-          rimTouchAge, roundTimer, time,
+          players: players.map(p => ({ x: p.x, y: p.y })),
+          rimTouchAge, roundTimer, time, overtime,
+          overlayHtml: document.getElementById("overlay").innerHTML,
         };
       },
     };
@@ -125,4 +131,78 @@ test("reset clears a pending next-round timer", () => {
   game.reset();
   assert.deepEqual(timers.cleared, [timers.scheduled[0].id]);
   assert.equal(game.state().roundTimer, null);
+});
+
+
+test("a rim-contact age of one blocks scoring and age two allows it", () => {
+  const blocked = createGame();
+  blocked.game.setActive(true);
+  blocked.game.setPlayersAway();
+  blocked.game.setRimTouchAge(0);
+  blocked.game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  blocked.game.physics();
+  assert.equal(blocked.game.state().score, "0,0");
+
+  const allowed = createGame();
+  allowed.game.setActive(true);
+  allowed.game.setPlayersAway();
+  allowed.game.setRimTouchAge(1);
+  allowed.game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  allowed.game.physics();
+  assert.equal(allowed.game.state().score, "0,1");
+});
+
+test("a clean crossing through the right hoop awards Blue", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 860, y: 210, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().score, "1,0");
+});
+
+test("the match timer ending awards the winner without inventing a point", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setScore([1, 0]);
+  game.setTime(0.001);
+  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
+  game.physics();
+  assert.equal(game.state().score, "1,0");
+  assert.equal(game.state().active, false);
+  assert.match(game.state().overlayHtml, /BLUE/);
+});
+
+test("the match timer does not restart after an ordinary basket", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setTime(37);
+  game.point(1);
+  game.reset();
+  assert.equal(game.state().time, 37);
+});
+
+test("the next basket wins during overtime", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setOvertime(true);
+  game.point(1);
+  assert.equal(game.state().score, "0,1");
+  assert.equal(game.state().active, false);
+  assert.match(game.state().overlayHtml, /RED/);
+});
+
+test("mobile left/right touch controls move the Blue player", () => {
+  const { game, elements } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
+  const leftButton = elements.get("p1left");
+  assert.ok(leftButton, "Blue left touch control should exist");
+  leftButton.listeners.pointerdown({ preventDefault() {}, pointerId: 1 });
+  game.physics();
+  assert.ok(game.state().players[0].x < 250);
+  leftButton.listeners.pointerup();
+  game.physics();
 });
