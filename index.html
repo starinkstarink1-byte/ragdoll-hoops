@@ -114,7 +114,7 @@ function tournamentResult(winner){
     const b=tournament.groupB.map(team=>({team,points:0}));
     for(let i=0;i<b.length;i++)for(let j=i+1;j<b.length;j++)b[Math.random()<.5?i:j].points+=3;
     b.sort((x,y)=>y.points-x.points);
-    tournament.stage='SEMI-FINAL';tournament.semiOpponent=rank===1?b[1].team:b[0].team;const otherA=rank===1?a[1].team:a[0].team,otherB=rank===1?b[0].team:b[1].team;tournament.finalOpponent=Math.random()<.5?otherA:otherB;
+    tournament.stage='SEMI-FINAL';tournament.semiOpponent=rank===1?b[1].team:b[0].team;tournament.currentOpponent=tournament.semiOpponent;const otherA=rank===1?a[1].team:a[0].team,otherB=rank===1?b[0].team:b[1].team;tournament.finalOpponent=Math.random()<.5?otherA:otherB;
     $('status').textContent='QUALIFIED · '+rank+' IN GROUP A';
     showTournamentPanel('KNOCKOUT QUALIFIED!','Blue Crew finished '+rank+' in Group A. Semi-final opponent: '+tournament.semiOpponent+'.','PLAY SEMI-FINAL',launchTournamentMatch);tournament.currentOpponent=tournament.semiOpponent;return;
   }
@@ -137,7 +137,7 @@ function drawCourt(){
   ctx.fillStyle='#315d43';ctx.fillRect(0,188,W,45);ctx.fillStyle='#477f4d';for(let x=0;x<W;x+=22){ctx.fillRect(x,180+(x%3)*3,18,15);ctx.fillRect(x+5,174+(x%4)*2,11,10)}
   ctx.fillStyle='#70472f';ctx.fillRect(0,224,W,13);ctx.fillStyle='#b77a48';for(let x=0;x<W;x+=32){ctx.fillRect(x,217,5,21);ctx.fillRect(x+15,217,3,21)}
   // Two-point perspective: court edges recede toward separate left/right vanishing points.
-  const courtPoint=(u,v)=>{const nearL={x:0,y:490},nearR={x:960,y:490},farL={x:300,y:245},farR={x:660,y:245};const lx=nearL.x+(farL.x-nearL.x)*v,ly=nearL.y+(farL.y-nearL.y)*v,rx=nearR.x+(farR.x-nearR.x)*v,ry=nearR.y+(farR.y-nearR.y)*v;return{x:lx+(rx-lx)*u,y:ly+(ry-ly)*u}};
+  const courtPoint=(u,v)=>{const nearL={x:0,y:490},nearR={x:960,y:490},farL={x:260,y:255},farR={x:700,y:215};const lx=nearL.x+(farL.x-nearL.x)*v,ly=nearL.y+(farL.y-nearL.y)*v,rx=nearR.x+(farR.x-nearR.x)*v,ry=nearR.y+(farR.y-nearR.y)*v;return{x:lx+(rx-lx)*u,y:ly+(ry-ly)*u}};
   const poly=(pts,fill)=>{ctx.fillStyle=fill;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill()};
   poly([courtPoint(0,0),courtPoint(1,0),courtPoint(1,1),courtPoint(0,1)],'#b87948');
   // Alternating hardwood bands follow the court's perspective.
