@@ -13,19 +13,22 @@ function createGame() {
   const getElement = (id) => {
     if (!elements.has(id)) elements.set(id, {
       textContent: "", innerHTML: "", style: {}, onclick: null, listeners: {},
-      addEventListener(type, handler) { this.listeners[type] = handler; },
+      addEventListener() {},
       setPointerCapture() {},
     });
     return elements.get(id);
   };
-  const canvas = { getContext: () => ({}) };
+  const canvas = { getContext: () => ({ scale() {} }) };
   const timers = { scheduled: [], cleared: [] };
   const sandbox = {
+    __now: 0,
+    listeners: {},
+    performance: { now() { return sandbox.__now; } },
     document: {
       querySelector: () => canvas,
       getElementById: getElement,
     },
-    addEventListener() {},
+    addEventListener(type, handler) { this.listeners[type] = handler; },
     requestAnimationFrame() {},
     setTimeout(callback, delay) {
       const id = timers.scheduled.length + 1;
@@ -36,15 +39,19 @@ function createGame() {
     console,
   };
   const context = vm.createContext(sandbox);
+  vm.runInContext("globalThis.addEventListener = (type, handler) => { globalThis.listeners[type] = handler; };", context);
   const instrumented = source + `
     globalThis.__test = {
-      physics, point, reset, beginCharge, releaseShot, tryDunk, ai,
+      physics, point, reset, beginCharge, releaseShot, ai, jump,
       setActive(value) { active = value; },
+      dispatch(type, event) { globalThis.listeners[type]?.(event); },
+      setNow(value) { globalThis.__now = value; },
       setRimTouchAge(value) { rimTouchAge = value; },
       setScore(values) { score = [...values]; },
       setTime(value) { time = value; },
       setOvertime(value) { overtime = value; },
       setMode(value) { mode = value; },
+      setAiClock(value) { aiClock = value; },
       setBall(values) { Object.assign(ball, values); },
       setPlayerPosition(i, x, y) { players[i].x = x; players[i].y = y; },
       setPlayersAway() {
@@ -54,8 +61,8 @@ function createGame() {
       setPlayersGrounded() { players.forEach(p => { p.y = 443; p.vy = 0; p.jump = false; }); },
       state() {
         return {
-          score: score.join(","), active, ball: { ...ball }, chargeOwner, charge, mode, aiShotCooldown,
-          players: players.map(p => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy })),
+          score: score.join(","), active, ball: { ...ball }, chargeOwner, charge, mode, aiShotCooldown, aiClock,
+          players: players.map(p => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, team: p.team, slot: p.slot, jump: p.jump, arm: p.arm })),
           statusText: document.getElementById("status").textContent,
           rimTouchAge, roundTimer, time, overtime,
           overlayHtml: document.getElementById("overlay").innerHTML,
@@ -259,18 +266,18 @@ test("holding a shot claims a nearby ball and release launches it toward the hoo
   assert.ok(state.ball.vy < 0, "shot should launch upward");
 });
 
-test("a close-range dunk sends the ball down through the attacking rim", () => {
+test("releasing a charged shot near the rim triggers a dunk", () => {
   const { game } = createGame();
   game.setActive(true);
-  game.setPlayersAway();
-  game.setPlayersGrounded();
-  game.setPlayerPosition(0, 780, 443);
-  game.setBall({ x: 780, y: 413, vx: 0, vy: 0 });
-  game.tryDunk(0);
+  game.setPlayerPosition(0, 780, 400);
+  game.setBall({ x: 780, y: 370, vx: 0, vy: 0 });
+  game.beginCharge(0);
+  game.releaseShot(0);
   const state = game.state();
   assert.equal(state.ball.owner, -1);
   assert.ok(state.ball.y < 215);
-  assert.ok(state.ball.vy > 0, "dunk should drive the ball down through the rim");
+  assert.ok(state.ball.vy > 0, "dunk release should drive the ball down through the rim");
+  assert.match(state.statusText, /DUNK/);
 });
 
 test("the solo CPU releases its charged shot instead of holding the ball forever", () => {
@@ -292,31 +299,48 @@ test("the solo CPU releases its charged shot instead of holding the ball forever
 });
 
 
-test("dunk input cancels the player's own shot charge before launching", () => {
+test("a steal transfers the active charge to the new team and keeps the ball attached", () => {
   const { game } = createGame();
   game.setActive(true);
-  game.setPlayerPosition(0, 780, 443);
-  game.setBall({ x: 780, y: 413, vx: 0, vy: 0 });
-  game.beginCharge(0);
-  assert.equal(game.state().chargeOwner, 0);
-  game.tryDunk(0);
-  const state = game.state();
-  assert.equal(state.chargeOwner, -1);
-  assert.equal(state.ball.owner, -1);
-  assert.ok(state.ball.vy > 0);
-  assert.match(state.statusText, /POSTER DUNK/);
+  game.setPlayerPosition(0, 730, 443);
+  game.setPlayerPosition(2, 900, 443);
+  game.setPlayerPosition(3, 900, 443);
+  game.setBall({ x: 700, y: 413, vx: 0, vy: 0 });
+  game.beginCharge(1);
+  game.jump(0);
+  game.physics();
+  const stolen = game.state();
+  assert.equal(stolen.ball.owner, 0);
+  assert.equal(stolen.chargeOwner, 0);
+  assert.match(stolen.statusText, /STEAL/);
+  const thief = stolen.players.find(p => p.team === 0 && p.slot === 0);
+  assert.equal(stolen.ball.x, thief.x + 22, "stolen ball should be held in front of the thief");
+  assert.equal(stolen.ball.y, thief.y - 74, "stolen ball should stay at hand height");
+  game.physics();
+  const next = game.state();
+  assert.equal(next.ball.x, thief.x + 22, "ball should follow the thief's previous-frame position");
+  assert.equal(next.ball.y, thief.y - 74, "ball should follow the thief vertically");
 });
 
-test("a player cannot dunk-steal a ball currently charged by the opponent", () => {
+test("a CPU steal resets its shot timer before releasing the stolen ball", () => {
   const { game } = createGame();
   game.setActive(true);
-  game.setPlayerPosition(0, 780, 443);
-  game.setPlayerPosition(1, 700, 400);
-  game.setBall({ x: 700, y: 370, vx: 0, vy: 0 });
-  game.beginCharge(1);
-  game.tryDunk(0);
-  assert.equal(game.state().chargeOwner, 1);
+  game.setMode("solo");
+  game.setPlayerPosition(0, 300, 443);
+  game.setPlayerPosition(1, 100, 443);
+  game.setPlayerPosition(2, 320, 443);
+  game.setPlayerPosition(3, 800, 443);
+  game.setBall({ x: 300, y: 413, vx: 0, vy: 0 });
+  game.beginCharge(0);
+  game.setAiClock(50);
+  game.jump(1);
+  game.physics();
   assert.equal(game.state().ball.owner, 1);
+  assert.equal(game.state().chargeOwner, 1);
+  assert.equal(game.state().aiClock, 0);
+  for (let i = 0; i < 20; i++) game.physics();
+  assert.equal(game.state().chargeOwner, 1, "CPU must keep charging after a steal");
+  assert.equal(game.state().aiClock, 20, "CPU should use a fresh post-steal shot timer");
 });
 
 test("a held ball cannot score by crossing the hoop height without a release", () => {
@@ -329,18 +353,61 @@ test("a held ball cannot score by crossing the hoop height without a release", (
 });
 
 
-test("Q outside dunk range releases the charged jumper instead of freezing possession", () => {
+test("releasing outside dunk range launches a normal jumper", () => {
   const { game } = createGame();
   game.setActive(true);
   game.setPlayerPosition(0, 250, 443);
   game.setBall({ x: 250, y: 413, vx: 0, vy: 0 });
   game.beginCharge(0);
   for (let i = 0; i < 30; i++) game.physics();
-  game.tryDunk(0);
+  game.releaseShot(0);
   const state = game.state();
   assert.equal(state.chargeOwner, -1);
   assert.equal(state.ball.owner, -1);
-  assert.ok(state.ball.vx > 0, "out-of-range Q should release toward the hoop");
+  assert.ok(state.ball.vx > 0, "out-of-range release should travel toward the hoop");
   assert.ok(state.ball.vy < 0, "released jumper should travel upward");
-  assert.match(state.statusText, /JUMPER/);
+  assert.match(state.statusText, /SHOT/);
+});
+
+test("releasing ArrowUp in solo mode cannot interrupt the CPU's shot", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setMode("solo");
+  game.setBall({ x: 700, y: 410, vx: 0, vy: 0 });
+  game.beginCharge(1);
+  assert.equal(game.state().chargeOwner, 1);
+  game.dispatch("keyup", { key: "ArrowUp" });
+  assert.equal(game.state().chargeOwner, 1);
+  assert.equal(game.state().ball.owner, 1);
+});
+
+test("each team has two players and one jump input moves both together", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.jump(0);
+  const blue = game.state().players.filter(p => p.team === 0);
+  assert.equal(blue.length, 2);
+  assert.ok(blue.every(p => p.vy < 0 && p.jump && p.arm > 0));
+});
+
+test("shot release uses a green timing window instead of a power threshold", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 250, y: 370, vx: 0, vy: 0 });
+  game.beginCharge(0);
+  game.setNow((.72 / 1.35) * 1000);
+  game.releaseShot(0);
+  assert.match(game.state().statusText, /PERFECT SHOT/);
+});
+
+test("a jumping team member can steal a nearby opponent-owned ball", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setBall({ x: 210, y: 410, vx: 0, vy: 0, owner: 1 });
+  game.setPlayerPosition(0, 200, 443);
+  game.jump(0);
+  game.physics();
+  assert.equal(game.state().ball.owner, 0);
+  assert.match(game.state().statusText, /STEAL/);
 });
