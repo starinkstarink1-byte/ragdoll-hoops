@@ -49,10 +49,12 @@ function createGame() {
         players[0].x = 250; players[0].y = 400;
         players[1].x = 700; players[1].y = 400;
       },
+      setPlayersGrounded() { players.forEach(p => { p.y = 443; p.vy = 0; p.jump = false; }); },
       state() {
         return {
           score: score.join(","), active, ball: { ...ball },
-          players: players.map(p => ({ x: p.x, y: p.y })),
+          players: players.map(p => ({ x: p.x, y: p.y, vy: p.vy })),
+          statusText: document.getElementById("status").textContent,
           rimTouchAge, roundTimer, time, overtime,
           overlayHtml: document.getElementById("overlay").innerHTML,
         };
@@ -205,4 +207,72 @@ test("mobile left/right touch controls move the Blue player", () => {
   assert.ok(game.state().players[0].x < 250);
   leftButton.listeners.pointerup();
   game.physics();
+});
+
+
+test("a real rim contact blocks the next crossing, then the grace expires", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 125, y: 195, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().rimTouchAge, 0, "first frame should hit the rim");
+
+  game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().rimTouchAge, 1);
+  assert.equal(game.state().score, "0,0", "age one must block");
+
+  game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().rimTouchAge, 2);
+  assert.equal(game.state().score, "0,1", "age two may score");
+});
+
+test("a tied match enters overtime when the 60-second clock expires", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setScore([0, 0]);
+  game.setTime(0.001);
+  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
+  game.physics();
+  assert.equal(game.state().overtime, true);
+  assert.equal(game.state().time, 60);
+  assert.equal(game.state().active, true);
+  assert.match(game.state().statusText, /OVERTIME/);
+});
+
+test("mobile controls support Red movement and Blue jump", () => {
+  const { game, elements } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setPlayersGrounded();
+  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
+
+  const redRight = elements.get("p2right");
+  redRight.listeners.pointerdown({ preventDefault() {}, pointerId: 2 });
+  game.physics();
+  assert.ok(game.state().players[1].x > 700);
+  redRight.listeners.pointerup();
+
+  const blueJump = elements.get("p1");
+  blueJump.listeners.pointerdown({ preventDefault() {}, pointerId: 3 });
+  game.physics();
+  assert.ok(game.state().players[0].y < 443);
+});
+
+test("releasing a mobile movement button stops adding movement input", () => {
+  const { game, elements } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 480, y: 200, vx: 0, vy: 0 });
+  const leftButton = elements.get("p1left");
+  leftButton.listeners.pointerdown({ preventDefault() {}, pointerId: 4 });
+  game.physics();
+  leftButton.listeners.pointerup();
+  const releasedX = game.state().players[0].x;
+  for (let i = 0; i < 20; i++) game.physics();
+  const finalX = game.state().players[0].x;
+  assert.ok(releasedX - finalX < 3, "player should only drift briefly after release");
 });
