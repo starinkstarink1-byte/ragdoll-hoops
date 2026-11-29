@@ -60,7 +60,7 @@ function createGame() {
     };
   `;
   new vm.Script(instrumented, { filename: "index.html" }).runInContext(context);
-  return { game: context.__test, timers };
+  return { game: context.__test, timers, elements };
 }
 
 test("game script parses as valid JavaScript", () => {
