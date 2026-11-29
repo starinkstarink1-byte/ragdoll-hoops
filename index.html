@@ -11,8 +11,9 @@ const c=document.querySelector('#game'),ctx=c.getContext('2d'),$=id=>document.ge
 let keys={},score=[0,0],round=1,time=60,active=false,last=0,shake=0,flash=0;
 const players=[{x:185,y:420,vx:0,vy:0,dir:1,color:'#60a5fa',dark:'#2563eb',jump:false},{x:775,y:420,vx:0,vy:0,dir:-1,color:'#fb7185',dark:'#e11d48',jump:false}];
 let ball={x:480,y:240,vx:3,vy:-1,r:19};
+let touchedRim=false,roundTimer=null;
 const gravity=.48,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function reset(){players[0].x=185;players[1].x=775;players.forEach(p=>{p.y=420;p.vx=0;p.vy=0;p.jump=false});ball={x:480,y:230,vx:(Math.random()>.5?1:-1)*3,vy:-2,r:19};time=60;$('timer').textContent=time}
+function reset(){if(roundTimer){clearTimeout(roundTimer);roundTimer=null}touchedRim=false;players[0].x=185;players[1].x=775;players.forEach(p=>{p.y=420;p.vx=0;p.vy=0;p.jump=false});ball={x:480,y:230,vx:(Math.random()>.5?1:-1)*3,vy:-2,r:19};time=60;$('timer').textContent=time}
 function start(){score=[0,0];round=1;$('s1').textContent=0;$('s2').textContent=0;$('round').textContent='MATCH 1';reset();active=true;$('overlay').style.display='none';$('status').textContent='GET THAT BALL IN THE HOOP!'}
 function jump(i){let p=players[i];if(!active)return;if(p.y>FLOOR-75&&!p.jump){p.vy=-12.5;p.jump=true;p.vx+=p.dir*1.4}}
 $('start').onclick=start;addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='w')jump(0);if(e.key==='ArrowUp')jump(1)});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
@@ -20,7 +21,7 @@ $('start').onclick=start;addEventListener('keydown',e=>{keys[e.key.toLowerCase()
 
 function physics(){
 if(!active)return;
-players.forEach((p,i)=>{let left=i===0?keys.a:keys.arrowleft,right=i===0?keys.d:keys.arrowright;p.vx+=(left?-.55:0)+(right?.55:0);p.vx*=.92;p.vx=clamp(p.vx,-6,6);p.x=clamp(p.x+p.vx,65,895);p.vy+=gravity;p.y+=p.vy;if(p.y>FLOOR-42){p.y=FLOOR-42;p.vy=0;p.jump=false}p.dir=i===0?1:-1;
+players.forEach((p,i)=>{let left=i===0?keys.a:keys.arrowleft,right=i===0?keys.d:keys.arrowright;p.vx+=(left?-.55:0)+(right?.55:0);p.vx*=.92;p.vx=clamp(p.vx,-6,6);p.x=clamp(p.x+p.vx,i===0?95:65,i===0?895:865);p.vy+=gravity;p.y+=p.vy;if(p.y>FLOOR-42){p.y=FLOOR-42;p.vy=0;p.jump=false}p.dir=i===0?1:-1;
 let dx=ball.x-p.x,dy=ball.y-(p.y-25),d=Math.hypot(dx,dy),min=ball.r+29;
 if(d<min&&d>0){let nx=dx/d,ny=dy/d;ball.x+=nx*(min-d);ball.y+=ny*(min-d);ball.vx+=nx*2.2+p.vx*.7;ball.vy+=ny*2.2-1.2;}
 });
@@ -48,7 +49,7 @@ if(ball.y<ball.r){ball.y=ball.r;ball.vy*=-.8}
   const rx=hx+offset, ry=rimY, rxv=ball.x-rx, ryv=ball.y-ry;
   const d=Math.hypot(rxv,ryv), limit=ball.r+4;
   if(d<limit){
-   rimContact=true;
+   rimContact=true;touchedRim=true;
    const nx=d>0?rxv/d:(offset<0?-1:1), ny=d>0?ryv/d:-.25;
    ball.x=rx+nx*limit;ball.y=ry+ny*limit;
    const vn=ball.vx*nx+ball.vy*ny;
@@ -58,14 +59,17 @@ if(ball.y<ball.r){ball.y=ball.r;ball.vy*=-.8}
  // Award only on a genuine downward crossing through the narrow hoop opening.
  const crossedDown=previousBallY<rimY && ball.y>=rimY && ball.vy>0;
  const clearOpening=Math.abs(ball.x-hx)<11;
- if(crossedDown&&clearOpening&&!rimContact){point(side===0?1:0);return}
+ if(crossedDown&&Math.abs(ball.x-hx)<70){
+  if(clearOpening&&!rimContact&&!touchedRim){point(side===0?1:0);return}
+  touchedRim=false;
+ }
 });
 if(!active)return;
 ball.vx=clamp(ball.vx,-17,17);ball.vy=clamp(ball.vy,-17,17);
 time-=1/60;if(time<=0){if(score[0]!==score[1])point(score[0]>score[1]?0:1);else{time=60;$('status').textContent='OVERTIME! NEXT BUCKET WINS'}}
 $('timer').textContent=Math.ceil(time);
 }
-function point(i){if(!active)return;score[i]++;$('s1').textContent=score[0];$('s2').textContent=score[1];active=false;flash=50;$('status').textContent=(i===0?'BLUE':'RED')+' SCORES!';if(score[i]>=5){$('overlay').style.display='grid';$('overlay').innerHTML='<div class="panel"><h1>'+ (i===0?'BLUE':'RED')+'<br>WINS!</h1><p>Final score: '+score[0]+' — '+score[1]+'</p><button class="btn" id="again">PLAY AGAIN</button></div>';$('again').onclick=start}else{round++;$('round').textContent='MATCH '+round;setTimeout(()=>{reset();active=true},1200)}}
+function point(i){if(!active)return;score[i]++;$('s1').textContent=score[0];$('s2').textContent=score[1];active=false;flash=50;$('status').textContent=(i===0?'BLUE':'RED')+' SCORES!';if(score[i]>=5){$('overlay').style.display='grid';$('overlay').innerHTML='<div class="panel"><h1>'+ (i===0?'BLUE':'RED')+'<br>WINS!</h1><p>Final score: '+score[0]+' — '+score[1]+'</p><button class="btn" id="again">PLAY AGAIN</button></div>';$('again').onclick=start}else{round++;$('round').textContent='MATCH '+round;roundTimer=setTimeout(()=>{roundTimer=null;reset();active=true},1200)}}
 function draw(){
 ctx.clearRect(0,0,W,H);
 // sky and crowd
