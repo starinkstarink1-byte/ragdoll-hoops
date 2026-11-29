@@ -53,7 +53,7 @@ function createGame() {
       state() {
         return {
           score: score.join(","), active, ball: { ...ball },
-          players: players.map(p => ({ x: p.x, y: p.y, vy: p.vy })),
+          players: players.map(p => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy })),
           statusText: document.getElementById("status").textContent,
           rimTouchAge, roundTimer, time, overtime,
           overlayHtml: document.getElementById("overlay").innerHTML,
@@ -270,9 +270,11 @@ test("releasing a mobile movement button stops adding movement input", () => {
   const leftButton = elements.get("p1left");
   leftButton.listeners.pointerdown({ preventDefault() {}, pointerId: 4 });
   game.physics();
+  const heldVelocity = Math.abs(game.state().players[0].vx);
   leftButton.listeners.pointerup();
-  const releasedX = game.state().players[0].x;
+  game.physics();
+  const releasedVelocity = Math.abs(game.state().players[0].vx);
+  assert.ok(releasedVelocity < heldVelocity, "velocity should decay after release instead of receiving more input");
   for (let i = 0; i < 20; i++) game.physics();
-  const finalX = game.state().players[0].x;
-  assert.ok(releasedX - finalX < 3, "player should only drift briefly after release");
+  assert.ok(Math.abs(game.state().players[0].vx) < 0.1, "residual drift should decay quickly");
 });
