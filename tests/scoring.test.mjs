@@ -38,12 +38,13 @@ function createGame() {
   const context = vm.createContext(sandbox);
   const instrumented = source + `
     globalThis.__test = {
-      physics, point, reset,
+      physics, point, reset, beginCharge, releaseShot, tryDunk, ai,
       setActive(value) { active = value; },
       setRimTouchAge(value) { rimTouchAge = value; },
       setScore(values) { score = [...values]; },
       setTime(value) { time = value; },
       setOvertime(value) { overtime = value; },
+      setMode(value) { mode = value; },
       setBall(values) { Object.assign(ball, values); },
       setPlayersAway() {
         players[0].x = 250; players[0].y = 400;
@@ -52,7 +53,7 @@ function createGame() {
       setPlayersGrounded() { players.forEach(p => { p.y = 443; p.vy = 0; p.jump = false; }); },
       state() {
         return {
-          score: score.join(","), active, ball: { ...ball },
+          score: score.join(","), active, ball: { ...ball }, chargeOwner, charge, mode,
           players: players.map(p => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy })),
           statusText: document.getElementById("status").textContent,
           rimTouchAge, roundTimer, time, overtime,
@@ -277,4 +278,59 @@ test("releasing a mobile movement button stops adding movement input", () => {
   assert.ok(releasedVelocity < heldVelocity, "velocity should decay after release instead of receiving more input");
   for (let i = 0; i < 20; i++) game.physics();
   assert.ok(Math.abs(game.state().players[0].vx) < 0.1, "residual drift should decay quickly");
+});
+
+
+test("the ball starts free so it receives gravity and can be contested", () => {
+  const { game } = createGame();
+  assert.equal(game.state().ball.owner, -1);
+  game.setActive(true);
+  const before = game.state().ball.y;
+  game.physics();
+  assert.ok(game.state().ball.y > before);
+});
+
+test("holding a shot claims a nearby ball and release launches it toward the hoop", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 250, y: 370, vx: 0, vy: 0 });
+  game.beginCharge(0);
+  assert.equal(game.state().chargeOwner, 0);
+  assert.equal(game.state().ball.owner, 0);
+  for (let i = 0; i < 45; i++) game.physics();
+  game.releaseShot(0);
+  const state = game.state();
+  assert.equal(state.chargeOwner, -1);
+  assert.equal(state.ball.owner, -1);
+  assert.ok(state.ball.vx > 0, "Blue shot should travel toward the right hoop");
+  assert.ok(state.ball.vy < 0, "shot should launch upward");
+});
+
+test("a close-range dunk sends the ball down through the attacking rim", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setPlayersGrounded();
+  game.setBall({ x: 250, y: 413, vx: 0, vy: 0 });
+  game.tryDunk(0);
+  const state = game.state();
+  assert.equal(state.ball.owner, -1);
+  assert.ok(state.ball.y < 215);
+  assert.ok(state.ball.vy > 0, "dunk should drive the ball down through the rim");
+});
+
+test("the solo CPU releases its charged shot instead of holding the ball forever", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setMode("solo");
+  game.setPlayersAway();
+  game.setBall({ x: 700, y: 370, vx: 0, vy: 0 });
+  game.ai();
+  assert.equal(game.state().chargeOwner, 1);
+  for (let i = 0; i < 53; i++) game.ai();
+  const state = game.state();
+  assert.equal(state.chargeOwner, -1);
+  assert.equal(state.ball.owner, -1);
+  assert.ok(state.ball.vx < 0, "Red CPU shot should travel toward the left hoop");
 });
