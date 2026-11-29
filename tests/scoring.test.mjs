@@ -20,9 +20,9 @@ function createGame() {
   };
   const canvas = { getContext: () => ({ scale() {} }) };
   const timers = { scheduled: [], cleared: [] };
-  let fakeNow = 0;
   const sandbox = {
-    performance: { now: () => fakeNow },
+    __now: 0,
+    performance: { now() { return sandbox.__now; } },
     document: {
       querySelector: () => canvas,
       getElementById: getElement,
@@ -42,7 +42,7 @@ function createGame() {
     globalThis.__test = {
       physics, point, reset, beginCharge, releaseShot, tryDunk, ai, jump,
       setActive(value) { active = value; },
-      setNow(value) { fakeNow = value; },
+      setNow(value) { globalThis.__now = value; },
       setRimTouchAge(value) { rimTouchAge = value; },
       setScore(values) { score = [...values]; },
       setTime(value) { time = value; },
@@ -345,7 +345,7 @@ test("Q outside dunk range releases the charged jumper instead of freezing posse
   assert.equal(state.ball.owner, -1);
   assert.ok(state.ball.vx > 0, "out-of-range Q should release toward the hoop");
   assert.ok(state.ball.vy < 0, "released jumper should travel upward");
-  assert.match(state.statusText, /JUMPER/);
+  assert.match(state.statusText, /SHOT/);
 });
 
 
