@@ -26,13 +26,13 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9}
 .control:first-child b:before{content:'P1';background:#208cde;padding:5px;border-radius:3px}.control:last-child b:before{content:'P2';background:#e4475c;padding:5px;border-radius:3px}
 .meter{height:10px;background:#0c1521;border:2px solid #d0ae7a;border-radius:4px;overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#55d6ff,#ffdb4d,#ff7848);transition:width .06s}
 @media(max-width:680px){body{padding:7px}.app{padding:3px 0}.tag{display:none}.team{padding:7px 8px;font-size:26px}.score{gap:6px}.vs{font-size:8px}.controls{grid-template-columns:1fr}.hud{font-size:14px}.panel{padding:17px 12px}.btn{font-size:9px}}
-</style></style></head><body><main class="app">
+</style></head><body><main class="app">
 <header class="top"><div class="brand">BASKET <span>HOOPS!</span></div><div class="tag">RAGDOLL ARCADE · 2 PLAYER MAYHEM</div></header>
-<section class="score"><div class="team blue"><span id="s1">0</span><small>BLUE CREW</small></div><div class="vs" id="modeLabel">FIRST<br>TO 5</div><div class="team red"><span id="s2">0</span><small id="redLabel">RED CREW</small></div></section></section>
+<section class="score"><div class="team blue"><span id="s1">0</span><small>BLUE CREW</small></div><div class="vs" id="modeLabel">FIRST<br>TO 5</div><div class="team red"><span id="s2">0</span><small id="redLabel">RED CREW</small></div></section>
 <div class="arena"><canvas id="game" width="960" height="540"></canvas><div class="overlay" id="overlay"><div class="panel"><h1>OWN THE <span style="color:#fbbf24">COURT.</span></h1><p>Build your shot. Read the rim. Launch a jumper or rise for a dunk. Every collision has a little chaos.</p><div class="modes"><button class="btn" id="solo">1 PLAYER · VS CPU</button><button class="btn alt" id="duo">2 PLAYERS · LOCAL</button></div><div class="hint">BLUE: A / D move · W jump · hold E to shoot · Q to dunk<br>RED (2P): ← / → move · ↑ jump · hold ENTER to shoot · SHIFT to dunk<br>Get close to the ball to take possession. Release to shoot.</div></div></div></div>
 <div class="hud"><span id="status">TIP OFF! · CHARGE YOUR SHOT</span><span><b id="round">MATCH 1</b> · <b id="timer">60</b>s</span></div>
 <div class="controls"><div class="control"><b>BLUE · A / D · W · E · Q</b>MOVE · JUMP · HOLD E TO SHOOT · Q TO DUNK<div class="meter"><i id="blueMeter"></i></div></div><div class="control"><b>RED · ← / → · ↑ · ENTER · SHIFT</b>MOVE · JUMP · HOLD ENTER TO SHOOT · SHIFT TO DUNK<div class="meter"><i id="redMeter"></i></div></div></div>
-</main></main>
+</main>
 <script>
 const c=document.querySelector('#game'),ctx=c.getContext('2d'),$=id=>document.getElementById(id),W=960,H=540,FLOOR=485;
 let keys={},score=[0,0],round=1,time=60,active=false,last=0,shake=0,flash=0,overtime=false,mode='duo',aiClock=0,aiShotCooldown=0,chargeOwner=-1,charge=0,chargeKeys=[false,false],shotFlash=0;
@@ -90,7 +90,7 @@ ctx.fillStyle='#f4e8cc';ctx.fillRect(0,FLOOR,W,6);ctx.fillStyle='#70462f';ctx.fi
 [0,1].forEach(i=>{const x=i===0?100:860,bx=i===0?56:904;ctx.fillStyle='#202b39';ctx.fillRect(bx-7,143,14,110);ctx.fillStyle='#f7f0dc';ctx.fillRect(bx-5,142,10,108);ctx.strokeStyle='#536273';ctx.lineWidth=3;ctx.strokeRect(bx-5,142,10,108);ctx.fillStyle='#fff7e4';ctx.fillRect(x-39,181,78,7);ctx.strokeStyle='#d9e8ed';ctx.lineWidth=3;ctx.strokeRect(x-39,181,78,7);ctx.strokeStyle='#ff653d';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x-35,218);ctx.lineTo(x+35,218);ctx.stroke();ctx.strokeStyle='#fff0d4';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-33,221);ctx.lineTo(x-25,250);ctx.lineTo(x+25,250);ctx.lineTo(x+33,221);ctx.stroke();for(let n=0;n<6;n++){ctx.beginPath();ctx.moveTo(x-29+n*11.5,222);ctx.lineTo(x-19+n*7.5,249);ctx.stroke()}});
 ctx.fillStyle='#f6e0b5';ctx.globalAlpha=.13;ctx.fillRect(30,255,140,215);ctx.fillRect(790,255,140,215);ctx.globalAlpha=1;ctx.strokeStyle='#fff0c8';ctx.globalAlpha=.55;ctx.lineWidth=3;ctx.beginPath();ctx.arc(480,365,45,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
 }
-function drawPlayer(function drawPlayer(p,i){
+function drawPlayer(p,i){
 ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.lean);const now=performance.now(),limp=p.stun>0?Math.sin(now*.05)*.72:0,arm=p.pose+limp,step=Math.sin(now*.012+p.x*.018)*.22+p.vx*.03,skin='#f2bd91',jersey=i===0?'#238de0':'#e94359',shade=i===0?'#13538c':'#8e263c',trim=i===0?'#9be1ff':'#ffc0a8';
 ctx.save();ctx.rotate(-p.lean);ctx.fillStyle='#15202c66';ctx.beginPath();ctx.ellipse(0,29,27,6,0,0,Math.PI*2);ctx.fill();ctx.restore();
 ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=skin;ctx.lineWidth=12;ctx.beginPath();ctx.moveTo(-11,-22);ctx.lineTo(-15+step*13,1);ctx.lineTo(-19+step*18,21);ctx.moveTo(11,-22);ctx.lineTo(15-step*13,1);ctx.lineTo(19-step*18,21);ctx.stroke();
@@ -102,7 +102,7 @@ ctx.fillStyle=skin;ctx.fillRect(-6,-83,12,12);ctx.beginPath();ctx.arc(0,-91,18,0
 ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(6,-91,5,6,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#18202c';ctx.fillRect(8,-93,3,5);ctx.fillStyle='#6d3427';ctx.fillRect(5,-82,9,2);
 if(p.stun>0){ctx.strokeStyle='#ffe16b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-119,9,0,Math.PI*1.7);ctx.stroke();ctx.fillStyle='#ffe16b';ctx.font='bold 18px sans-serif';ctx.fillText('✦',-6,-120)}ctx.restore();
 }
-function draw(function draw(){ctx.clearRect(0,0,W,H);ctx.save();if(shake>0){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.82;if(shake<.3)shake=0}drawCourt();players.forEach(drawPlayer);
+function draw(){ctx.clearRect(0,0,W,H);ctx.save();if(shake>0){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.82;if(shake<.3)shake=0}drawCourt();players.forEach(drawPlayer);
 ctx.save();ctx.translate(ball.x,ball.y);ctx.rotate((ball.spin||0)*performance.now()*.04);ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(0,0,ball.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#713f12';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-ball.r,0);ctx.lineTo(ball.r,0);ctx.moveTo(0,-ball.r);ctx.lineTo(0,ball.r);ctx.arc(0,0,ball.r*.65,-1.1,1.1);ctx.stroke();ctx.restore();
 if(chargeOwner!==-1){const p=players[chargeOwner];ctx.fillStyle='#0f172a99';ctx.fillRect(p.x-35,p.y-130,70,9);ctx.fillStyle='#fbbf24';ctx.fillRect(p.x-35,p.y-130,70*charge,9);ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText(charge>.88?'MAX CHARGE':'SHOT POWER',p.x,p.y-139)}
 if(flash>0){ctx.fillStyle='#fbbf2430';ctx.fillRect(0,0,W,H);flash--}if(shotFlash>0){ctx.strokeStyle='#fff8';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r+shotFlash*2,0,Math.PI*2);ctx.stroke();shotFlash--}ctx.restore();}
