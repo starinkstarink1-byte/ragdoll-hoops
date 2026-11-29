@@ -42,7 +42,7 @@ function createGame() {
   vm.runInContext("globalThis.addEventListener = (type, handler) => { globalThis.listeners[type] = handler; };", context);
   const instrumented = source + `
     globalThis.__test = {
-      physics, point, reset, beginCharge, releaseShot, ai, jump,
+      physics, point, reset, beginCharge, releaseShot, ai, jump, startTournament, launchTournamentMatch, finishGame,
       setActive(value) { active = value; },
       dispatch(type, event) { globalThis.listeners[type]?.(event); },
       setNow(value) { globalThis.__now = value; },
@@ -61,7 +61,7 @@ function createGame() {
       setPlayersGrounded() { players.forEach(p => { p.y = 443; p.vy = 0; p.jump = false; }); },
       state() {
         return {
-          score: score.join(","), active, ball: { ...ball }, chargeOwner, charge, mode, aiShotCooldown, aiClock,
+          score: score.join(","), active, ball: { ...ball }, chargeOwner, charge, mode, aiShotCooldown, aiClock, tournament: tournament ? JSON.parse(JSON.stringify(tournament)) : null,
           players: players.map(p => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, team: p.team, slot: p.slot, jump: p.jump, arm: p.arm })),
           statusText: document.getElementById("status").textContent,
           rimTouchAge, roundTimer, time, overtime,
@@ -410,4 +410,63 @@ test("a jumping team member can steal a nearby opponent-owned ball", () => {
   game.physics();
   assert.equal(game.state().ball.owner, 0);
   assert.match(game.state().statusText, /STEAL/);
+});
+
+
+test("Classic Cup runs a three-round knockout and crowns Blue Crew", () => {
+  const { game } = createGame();
+  game.startTournament("classic");
+  assert.equal(game.state().tournament.stage, "QUARTER-FINAL");
+  assert.equal(game.state().mode, "solo");
+  game.finishGame(0);
+  assert.equal(game.state().tournament.stage, "SEMI-FINAL");
+  game.launchTournamentMatch();
+  game.finishGame(0);
+  assert.equal(game.state().tournament.stage, "FINAL");
+  game.launchTournamentMatch();
+  game.finishGame(0);
+  assert.equal(game.state().tournament, null);
+  assert.match(game.state().overlayHtml, /CUP CHAMPIONS/);
+});
+
+test("Classic Cup eliminates Blue Crew after a lost knockout match", () => {
+  const { game } = createGame();
+  game.startTournament("classic");
+  game.finishGame(1);
+  assert.equal(game.state().tournament, null);
+  assert.match(game.state().overlayHtml, /ELIMINATED/);
+});
+
+test("Champions League records group points and advances through fixtures", () => {
+  const { game } = createGame();
+  game.startTournament("ucl");
+  assert.equal(game.state().tournament.stage, "GROUP STAGE");
+  assert.equal(game.state().tournament.matchIndex, 0);
+  game.finishGame(0);
+  assert.equal(game.state().tournament.groupPoints, 3);
+  assert.equal(game.state().tournament.matchIndex, 1);
+  assert.equal(game.state().tournament.currentOpponent, "RIVER FC");
+  game.launchTournamentMatch();
+  game.finishGame(0);
+  assert.equal(game.state().tournament.groupPoints, 6);
+  assert.equal(game.state().tournament.matchIndex, 2);
+});
+
+test("Champions League advances group qualifiers to a semi-final and final", () => {
+  const { game } = createGame();
+  game.startTournament("ucl");
+  game.finishGame(0);
+  game.launchTournamentMatch();
+  game.finishGame(0);
+  game.launchTournamentMatch();
+  game.finishGame(0);
+  assert.equal(game.state().tournament.stage, "SEMI-FINAL");
+  assert.ok(game.state().tournament.semiOpponent);
+  game.launchTournamentMatch();
+  game.finishGame(0);
+  assert.equal(game.state().tournament.stage, "FINAL");
+  game.launchTournamentMatch();
+  game.finishGame(0);
+  assert.equal(game.state().tournament, null);
+  assert.match(game.state().overlayHtml, /CHAMPIONS OF EUROPE/);
 });
