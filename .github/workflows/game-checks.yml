@@ -1,0 +1,18 @@
+name: Game checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/hoop-physics-scoring]
+
+jobs:
+  scoring-and-physics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run scoring and physics regression tests
+        run: node --test tests/scoring.test.mjs
