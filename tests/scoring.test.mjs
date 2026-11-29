@@ -20,15 +20,15 @@ function createGame() {
   };
   const canvas = { getContext: () => ({ scale() {} }) };
   const timers = { scheduled: [], cleared: [] };
-  const listeners = {};
   const sandbox = {
     __now: 0,
+    listeners: {},
     performance: { now() { return sandbox.__now; } },
     document: {
       querySelector: () => canvas,
       getElementById: getElement,
     },
-    addEventListener(type, handler) { listeners[type] = handler; },
+    addEventListener(type, handler) { sandbox.listeners[type] = handler; },
     requestAnimationFrame() {},
     setTimeout(callback, delay) {
       const id = timers.scheduled.length + 1;
@@ -43,7 +43,7 @@ function createGame() {
     globalThis.__test = {
       physics, point, reset, beginCharge, releaseShot, ai, jump,
       setActive(value) { active = value; },
-      dispatch(type, event) { listeners[type]?.(event); },
+      dispatch(type, event) { sandbox.listeners[type]?.(event); },
       setNow(value) { globalThis.__now = value; },
       setRimTouchAge(value) { rimTouchAge = value; },
       setScore(values) { score = [...values]; },
@@ -300,8 +300,8 @@ test("the solo CPU releases its charged shot instead of holding the ball forever
 test("a steal transfers the active charge to the new team and keeps the ball attached", () => {
   const { game } = createGame();
   game.setActive(true);
-  game.setPlayerPosition(0, 680, 400);
-  game.setBall({ x: 700, y: 370, vx: 0, vy: 0 });
+  game.setPlayerPosition(0, 675, 443);
+  game.setBall({ x: 700, y: 413, vx: 0, vy: 0 });
   game.beginCharge(1);
   game.jump(0);
   game.physics();
