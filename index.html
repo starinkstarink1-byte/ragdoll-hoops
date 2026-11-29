@@ -63,6 +63,7 @@ if(ball.y<ball.r){ball.y=ball.r;ball.vy*=-.8}
  // Award only on a genuine downward crossing through the narrow hoop opening.
  const crossedDown=previousBallY<rimY && ball.y>=rimY && ball.vy>0;
  const clearOpening=Math.abs(ball.x-hx)<11;
+ // Blue starts left and attacks the right hoop; Red starts right and attacks the left hoop.
  if(crossedDown&&clearOpening&&!rimContact&&rimTouchAge>1){point(side===0?1:0);return}
 });
 if(!active)return;
