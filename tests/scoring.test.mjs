@@ -66,7 +66,7 @@ test("a clean downward crossing through the opening scores once", () => {
   game.setPlayersAway();
   game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
   game.physics();
-  assert.deepEqual(game.state().score, [0, 1]);
+  assert.deepEqual(Array.from(game.state().score), [0, 1]);
 });
 
 test("an upward crossing does not score", () => {
@@ -75,7 +75,7 @@ test("an upward crossing does not score", () => {
   game.setPlayersAway();
   game.setBall({ x: 100, y: 220, vx: 0, vy: -10 });
   game.physics();
-  assert.deepEqual(game.state().score, [0, 0]);
+  assert.deepEqual(Array.from(game.state().score), [0, 0]);
 });
 
 test("rim contact is detected and a rim graze does not score", () => {
@@ -85,7 +85,7 @@ test("rim contact is detected and a rim graze does not score", () => {
   game.setBall({ x: 71, y: 195, vx: 0, vy: 5 });
   game.physics();
   assert.equal(game.state().rimTouchAge, 0);
-  assert.deepEqual(game.state().score, [0, 0]);
+  assert.deepEqual(Array.from(game.state().score), [0, 0]);
 });
 
 test("the backboard collision sends an incoming ball back toward the court", () => {
@@ -102,7 +102,7 @@ test("the scoring guard prevents duplicate points while a round is paused", () =
   game.setActive(true);
   game.point(0);
   game.point(0);
-  assert.deepEqual(game.state().score, [1, 0]);
+  assert.deepEqual(Array.from(game.state().score), [1, 0]);
 });
 
 test("reset clears a pending next-round timer", () => {
