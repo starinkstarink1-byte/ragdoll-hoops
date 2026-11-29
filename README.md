@@ -1,29 +1,38 @@
 # Ragdoll Hoops
 
-A chaotic 2-player physics basketball game inspired by Basket Random. Runs in a desktop web browser (Chrome, Edge, Firefox).
+A chaotic arcade basketball game with wobbly articulated characters, momentum-based movement, charge-and-release shooting, dunks, and local or solo play. Runs in desktop Chrome, Edge, and Firefox.
 
 ## Play
 
-Open `index.html` in a desktop browser, or use the live preview:
+Open `index.html` in a desktop browser, or use the [shooting and solo-mode preview](https://raw.githack.com/starinkstarink1-byte/ragdoll-hoops/feature/ragdoll-shooting-modes/index.html).
 
-https://htmlpreview.github.io/?https://raw.githubusercontent.com/starinkstarink1-byte/ragdoll-hoops/feature/hoop-physics-scoring/index.html
+## Game modes
+
+- **1 Player:** Blue vs a CPU-controlled Red opponent.
+- **2 Players:** local keyboard multiplayer on one computer.
+- First to 5 baskets wins.
+- The match clock is 60 seconds. A tied match enters 60-second sudden-death overtime.
 
 ## Controls
 
-- Blue: `A` / `D` to move, `W` to jump.
-- Red: `←` / `→` to move, `↑` to jump.
+**Blue (both modes)**
+- `A` / `D`: move
+- `W`: jump
+- Hold `E`, then release: charge and shoot
+- `Q`: attempt a close-range dunk
 
-## Match rules
+**Red (2-player mode)**
+- `←` / `→`: move
+- `↑`: jump
+- Hold `Enter`, then release: charge and shoot
+- `Shift`: attempt a close-range dunk
 
-- First player to 5 points wins.
-- The match clock is 60 seconds and pauses briefly between baskets.
-- If time expires while tied, a 60-second sudden-death overtime begins; the next basket wins.
-- Blue starts on the left and attacks the right hoop. Red starts on the right and attacks the left hoop.
+Get close to the ball to claim possession. Longer shot holds add power; aim your approach and release timing to make the basket. Dunks require a close approach to the attacking hoop.
 
 ## Platform scope
 
 - Supported target: desktop PC web browsers.
-- Mobile and touch-screen support are out of scope. No mobile-specific layout or device testing is required.
+- Mobile and touch-screen support are out of scope.
 
 ## Development
 
@@ -35,8 +44,8 @@ Run the headless regression tests with Node.js 22 or newer:
 node --test tests/scoring.test.mjs
 ```
 
-GitHub Actions runs the same suite on pull requests and pushes to `main` and feature branches.
+GitHub Actions runs the same suite on pull requests and pushes to feature branches.
 
 ## Project coordination
 
-See the [project hub](https://github.com/starinkstarink1-byte/my-projects-hub/tree/main/projects/ragdoll-hoops) for the development handoff, milestones, and ChatGPT/Claude collaboration rules.
+See the [project hub](https://github.com/starinkstarink1-byte/my-projects-hub/tree/main/projects/ragdoll-hoops) for milestones, development handoff, and ChatGPT/Claude collaboration rules.
