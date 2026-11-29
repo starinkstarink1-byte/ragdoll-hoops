@@ -51,6 +51,7 @@ function createGame() {
       setTime(value) { time = value; },
       setOvertime(value) { overtime = value; },
       setMode(value) { mode = value; },
+      setAiClock(value) { aiClock = value; },
       setBall(values) { Object.assign(ball, values); },
       setPlayerPosition(i, x, y) { players[i].x = x; players[i].y = y; },
       setPlayersAway() {
@@ -60,7 +61,7 @@ function createGame() {
       setPlayersGrounded() { players.forEach(p => { p.y = 443; p.vy = 0; p.jump = false; }); },
       state() {
         return {
-          score: score.join(","), active, ball: { ...ball }, chargeOwner, charge, mode, aiShotCooldown,
+          score: score.join(","), active, ball: { ...ball }, chargeOwner, charge, mode, aiShotCooldown, aiClock,
           players: players.map(p => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, team: p.team, slot: p.slot, jump: p.jump, arm: p.arm })),
           statusText: document.getElementById("status").textContent,
           rimTouchAge, roundTimer, time, overtime,
@@ -316,6 +317,26 @@ test("a steal transfers the active charge to the new team and keeps the ball att
   game.physics();
   game.physics();
   assert.notEqual(game.state().ball.y, before, "the stolen ball should follow the new owner's active charge");
+});
+
+test("a CPU steal resets its shot timer before releasing the stolen ball", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setMode("solo");
+  game.setPlayerPosition(0, 300, 443);
+  game.setPlayerPosition(1, 100, 443);
+  game.setPlayerPosition(2, 320, 443);
+  game.setPlayerPosition(3, 800, 443);
+  game.setBall({ x: 300, y: 413, vx: 0, vy: 0 });
+  game.beginCharge(0);
+  game.setAiClock(50);
+  game.jump(1);
+  game.physics();
+  assert.equal(game.state().ball.owner, 1);
+  assert.equal(game.state().chargeOwner, 1);
+  assert.equal(game.state().aiClock, 0);
+  game.physics();
+  assert.equal(game.state().chargeOwner, 1, "CPU must not instantly release a freshly stolen ball");
 });
 
 test("a held ball cannot score by crossing the hoop height without a release", () => {
