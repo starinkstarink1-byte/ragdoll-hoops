@@ -28,7 +28,7 @@ function createGame() {
       querySelector: () => canvas,
       getElementById: getElement,
     },
-    addEventListener(type, handler) { globalThis.listeners[type] = handler; },
+    addEventListener(type, handler) { this.listeners[type] = handler; },
     requestAnimationFrame() {},
     setTimeout(callback, delay) {
       const id = timers.scheduled.length + 1;
@@ -300,7 +300,9 @@ test("the solo CPU releases its charged shot instead of holding the ball forever
 test("a steal transfers the active charge to the new team and keeps the ball attached", () => {
   const { game } = createGame();
   game.setActive(true);
-  game.setPlayerPosition(0, 675, 443);
+  game.setPlayerPosition(0, 730, 443);
+  game.setPlayerPosition(2, 900, 443);
+  game.setPlayerPosition(3, 900, 443);
   game.setBall({ x: 700, y: 413, vx: 0, vy: 0 });
   game.beginCharge(1);
   game.jump(0);
