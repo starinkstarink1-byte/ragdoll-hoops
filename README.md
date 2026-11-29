@@ -1,21 +1,17 @@
 # Ragdoll Hoops
 
-A chaotic 2-player physics basketball game inspired by Basket Random. Runs directly in Chrome on desktop and mobile.
+A chaotic 2-player physics basketball game inspired by Basket Random. Runs in a desktop web browser (Chrome, Edge, Firefox).
 
 ## Play
 
-Open `index.html` in a browser, or use the live preview:
+Open `index.html` in a desktop browser, or use the live preview:
 
 https://htmlpreview.github.io/?https://raw.githubusercontent.com/starinkstarink1-byte/ragdoll-hoops/feature/hoop-physics-scoring/index.html
 
 ## Controls
 
-### Desktop
 - Blue: `A` / `D` to move, `W` to jump.
 - Red: `←` / `→` to move, `↑` to jump.
-
-### Mobile
-Each player has left, right, and jump buttons. Press and hold left/right to move.
 
 ## Match rules
 
@@ -23,6 +19,11 @@ Each player has left, right, and jump buttons. Press and hold left/right to move
 - The match clock is 60 seconds and pauses briefly between baskets.
 - If time expires while tied, a 60-second sudden-death overtime begins; the next basket wins.
 - Blue starts on the left and attacks the right hoop. Red starts on the right and attacks the left hoop.
+
+## Platform scope
+
+- Supported target: desktop PC web browsers.
+- Mobile and touch-screen support are out of scope. No mobile-specific layout or device testing is required.
 
 ## Development
 
