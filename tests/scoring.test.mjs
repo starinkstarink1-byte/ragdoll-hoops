@@ -290,3 +290,40 @@ test("the solo CPU releases its charged shot instead of holding the ball forever
   game.ai();
   assert.equal(game.state().chargeOwner, -1, "CPU must not instantly reclaim its own shot");
 });
+
+
+test("dunk input cancels the player's own shot charge before launching", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayerPosition(0, 780, 443);
+  game.setBall({ x: 780, y: 413, vx: 0, vy: 0 });
+  game.beginCharge(0);
+  assert.equal(game.state().chargeOwner, 0);
+  game.tryDunk(0);
+  const state = game.state();
+  assert.equal(state.chargeOwner, -1);
+  assert.equal(state.ball.owner, -1);
+  assert.ok(state.ball.vy > 0);
+  assert.match(state.statusText, /POSTER DUNK/);
+});
+
+test("a player cannot dunk-steal a ball currently charged by the opponent", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayerPosition(0, 780, 443);
+  game.setPlayerPosition(1, 700, 400);
+  game.setBall({ x: 700, y: 370, vx: 0, vy: 0 });
+  game.beginCharge(1);
+  game.tryDunk(0);
+  assert.equal(game.state().chargeOwner, 1);
+  assert.equal(game.state().ball.owner, 1);
+});
+
+test("a held ball cannot score by crossing the hoop height without a release", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 100, y: 210, vx: 0, vy: 5, owner: 0 });
+  game.physics();
+  assert.equal(game.state().score, "0,0");
+});
