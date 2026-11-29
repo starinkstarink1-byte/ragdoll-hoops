@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const match = html.match(/<script>([\\s\\S]*?)<\\/script>/i);
+assert.ok(match, "index.html must contain the game script");
+const source = match[1];
+
+function createGame() {
+  const elements = new Map();
+  const getElement = (id) => {
+    if (!elements.has(id)) elements.set(id, {
+      textContent: "", innerHTML: "", style: {}, onclick: null,
+      addEventListener() {},
+    });
+    return elements.get(id);
+  };
+  const canvas = { getContext: () => ({}) };
+  const timers = { scheduled: [], cleared: [] };
+  const sandbox = {
+    document: {
+      querySelector: () => canvas,
+      getElementById: getElement,
+    },
+    addEventListener() {},
+    requestAnimationFrame() {},
+    setTimeout(callback, delay) {
+      const id = timers.scheduled.length + 1;
+      timers.scheduled.push({ id, callback, delay });
+      return id;
+    },
+    clearTimeout(id) { timers.cleared.push(id); },
+    console,
+  };
+  const context = vm.createContext(sandbox);
+  const instrumented = source + `
+    globalThis.__test = {
+      physics, point, reset,
+      setActive(value) { active = value; },
+      setBall(values) { Object.assign(ball, values); },
+      setPlayersAway() {
+        players[0].x = 250; players[0].y = 400;
+        players[1].x = 700; players[1].y = 400;
+      },
+      state() {
+        return {
+          score: [...score], active, ball: { ...ball },
+          rimTouchAge, roundTimer, time,
+        };
+      },
+    };
+  `;
+  new vm.Script(instrumented, { filename: "index.html" }).runInContext(context);
+  return { game: context.__test, timers };
+}
+
+test("game script parses as valid JavaScript", () => {
+  assert.doesNotThrow(() => new vm.Script(source));
+});
+
+test("a clean downward crossing through the opening scores once", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 100, y: 210, vx: 0, vy: 5 });
+  game.physics();
+  assert.deepEqual(game.state().score, [0, 1]);
+});
+
+test("an upward crossing does not score", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 100, y: 220, vx: 0, vy: -10 });
+  game.physics();
+  assert.deepEqual(game.state().score, [0, 0]);
+});
+
+test("rim contact is detected and a rim graze does not score", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 71, y: 195, vx: 0, vy: 5 });
+  game.physics();
+  assert.equal(game.state().rimTouchAge, 0);
+  assert.deepEqual(game.state().score, [0, 0]);
+});
+
+test("the backboard collision sends an incoming ball back toward the court", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayersAway();
+  game.setBall({ x: 80, y: 180, vx: -8, vy: 0 });
+  game.physics();
+  assert.ok(game.state().ball.vx > 0, "horizontal velocity should reverse");
+});
+
+test("the scoring guard prevents duplicate points while a round is paused", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.point(0);
+  game.point(0);
+  assert.deepEqual(game.state().score, [1, 0]);
+});
+
+test("reset clears a pending next-round timer", () => {
+  const { game, timers } = createGame();
+  game.setActive(true);
+  game.point(0);
+  assert.equal(timers.scheduled.length, 1);
+  game.reset();
+  assert.deepEqual(timers.cleared, [timers.scheduled[0].id]);
+  assert.equal(game.state().roundTimer, null);
+});
