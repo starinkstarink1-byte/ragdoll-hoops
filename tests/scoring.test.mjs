@@ -462,6 +462,7 @@ test("Champions League advances group qualifiers to a semi-final and final", () 
   game.finishGame(0);
   assert.equal(game.state().tournament.stage, "SEMI-FINAL");
   assert.ok(game.state().tournament.semiOpponent);
+  assert.equal(game.state().tournament.currentOpponent, game.state().tournament.semiOpponent);
   game.launchTournamentMatch();
   game.finishGame(0);
   assert.equal(game.state().tournament.stage, "FINAL");
