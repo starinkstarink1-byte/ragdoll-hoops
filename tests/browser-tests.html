@@ -53,7 +53,7 @@ frame.addEventListener("load",()=>{
       state(){return {score:score.join(","),rimTouchAge,ball:{...ball},active,roundTimer};}
     };
   `;
-  w.document.body.appendChild(inject);
+  w.eval(inject.textContent);
   const g=w.__gameTest;
   if(!g)throw new Error("Could not access game test hooks");
   report("clean downward crossing scores once",()=>{
