@@ -54,7 +54,7 @@ function createGame() {
       setPlayersGrounded() { players.forEach(p => { p.y = 443; p.vy = 0; p.jump = false; }); },
       state() {
         return {
-          score: score.join(","), active, ball: { ...ball }, chargeOwner, charge, mode,
+          score: score.join(","), active, ball: { ...ball }, chargeOwner, charge, mode, aiShotCooldown,
           players: players.map(p => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy })),
           statusText: document.getElementById("status").textContent,
           rimTouchAge, roundTimer, time, overtime,
@@ -286,4 +286,7 @@ test("the solo CPU releases its charged shot instead of holding the ball forever
   assert.equal(state.chargeOwner, -1);
   assert.equal(state.ball.owner, -1);
   assert.ok(state.ball.vx < 0, "Red CPU shot should travel toward the left hoop");
+  assert.ok(state.aiShotCooldown > 0, "CPU should have a short cooldown after releasing");
+  game.ai();
+  assert.equal(game.state().chargeOwner, -1, "CPU must not instantly reclaim its own shot");
 });
