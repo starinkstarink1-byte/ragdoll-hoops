@@ -32,7 +32,8 @@ if(ball.y<ball.r){ball.y=ball.r;ball.vy*=-.8}
 
 // Backboard and rim collision. The hoops face the court, with a backboard behind each rim.
 [0,1].forEach(side=>{
- const hx=side===0?100:860, boardX=side===0?140:820, rimY=215;
+ const hx=side===0?100:860, boardX=side===0?60:900, rimY=215;
+ let rimContact=false;
  // Backboard is a vertical segment; resolve the ball against its nearest point.
  const nearestY=clamp(ball.y,150,220), dx=ball.x-boardX, dy=ball.y-nearestY;
  const bd=Math.hypot(dx,dy), boardLimit=ball.r+4;
@@ -47,6 +48,7 @@ if(ball.y<ball.r){ball.y=ball.r;ball.vy*=-.8}
   const rx=hx+offset, ry=rimY, rxv=ball.x-rx, ryv=ball.y-ry;
   const d=Math.hypot(rxv,ryv), limit=ball.r+4;
   if(d<limit){
+   rimContact=true;
    const nx=d>0?rxv/d:(offset<0?-1:1), ny=d>0?ryv/d:-.25;
    ball.x=rx+nx*limit;ball.y=ry+ny*limit;
    const vn=ball.vx*nx+ball.vy*ny;
@@ -56,13 +58,14 @@ if(ball.y<ball.r){ball.y=ball.r;ball.vy*=-.8}
  // Award only on a genuine downward crossing through the narrow hoop opening.
  const crossedDown=previousBallY<rimY && ball.y>=rimY && ball.vy>0;
  const clearOpening=Math.abs(ball.x-hx)<11;
- if(crossedDown&&clearOpening){point(side===0?1:0);return}
+ if(crossedDown&&clearOpening&&!rimContact){point(side===0?1:0);return}
 });
+if(!active)return;
 ball.vx=clamp(ball.vx,-17,17);ball.vy=clamp(ball.vy,-17,17);
 time-=1/60;if(time<=0){if(score[0]!==score[1])point(score[0]>score[1]?0:1);else{time=60;$('status').textContent='OVERTIME! NEXT BUCKET WINS'}}
 $('timer').textContent=Math.ceil(time);
 }
-function point(i){score[i]++;$('s1').textContent=score[0];$('s2').textContent=score[1];active=false;flash=50;$('status').textContent=(i===0?'BLUE':'RED')+' SCORES!';if(score[i]>=5){$('overlay').style.display='grid';$('overlay').innerHTML='<div class="panel"><h1>'+ (i===0?'BLUE':'RED')+'<br>WINS!</h1><p>Final score: '+score[0]+' — '+score[1]+'</p><button class="btn" id="again">PLAY AGAIN</button></div>';$('again').onclick=start}else{round++;$('round').textContent='MATCH '+round;setTimeout(()=>{reset();active=true},1200)}}
+function point(i){if(!active)return;score[i]++;$('s1').textContent=score[0];$('s2').textContent=score[1];active=false;flash=50;$('status').textContent=(i===0?'BLUE':'RED')+' SCORES!';if(score[i]>=5){$('overlay').style.display='grid';$('overlay').innerHTML='<div class="panel"><h1>'+ (i===0?'BLUE':'RED')+'<br>WINS!</h1><p>Final score: '+score[0]+' — '+score[1]+'</p><button class="btn" id="again">PLAY AGAIN</button></div>';$('again').onclick=start}else{round++;$('round').textContent='MATCH '+round;setTimeout(()=>{reset();active=true},1200)}}
 function draw(){
 ctx.clearRect(0,0,W,H);
 // sky and crowd
@@ -71,7 +74,7 @@ for(let i=0;i<50;i++){ctx.fillStyle=i%2?'#ffffff12':'#fbbf2412';ctx.beginPath();
 ctx.fillStyle='#172c40';ctx.fillRect(0,150,W,335);ctx.fillStyle='#27445a';ctx.fillRect(0,450,W,35);ctx.fillStyle='#e2e8f0';ctx.fillRect(0,FLOOR,W,5);
 // court markings
 ctx.strokeStyle='#d5e4ef66';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(480,150);ctx.lineTo(480,FLOOR);ctx.stroke();ctx.beginPath();ctx.arc(480,FLOOR,95,Math.PI,0);ctx.stroke();
-[0,1].forEach(i=>{let x=i===0?100:860,boardX=i===0?140:820;ctx.fillStyle='#dce8f0';ctx.fillRect(boardX-4,150,8,72);ctx.strokeStyle='#fb923c';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x-31,215);ctx.lineTo(x+31,215);ctx.stroke();ctx.strokeStyle='#e2e8f0';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-31,218);ctx.lineTo(x-25,245);ctx.lineTo(x+25,245);ctx.lineTo(x+31,218);ctx.stroke()});
+[0,1].forEach(i=>{let x=i===0?100:860,boardX=i===0?60:900;ctx.fillStyle='#dce8f0';ctx.fillRect(boardX-4,150,8,72);ctx.strokeStyle='#fb923c';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x-31,215);ctx.lineTo(x+31,215);ctx.stroke();ctx.strokeStyle='#e2e8f0';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-31,218);ctx.lineTo(x-25,245);ctx.lineTo(x+25,245);ctx.lineTo(x+31,218);ctx.stroke()});
 players.forEach((p,i)=>{ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.vx*.025);ctx.strokeStyle=p.dark;ctx.lineWidth=13;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-15,-10);ctx.lineTo(-23,15);ctx.moveTo(15,-10);ctx.lineTo(23,15);ctx.moveTo(-20,-37);ctx.lineTo(-32,-22);ctx.moveTo(20,-37);ctx.lineTo(32,-22);ctx.stroke();ctx.fillStyle=p.color;ctx.beginPath();ctx.roundRect(-25,-67,50,50,13);ctx.fill();ctx.fillStyle='#ffe0bd';ctx.beginPath();ctx.arc(0,-80,17,0,Math.PI*2);ctx.fill();ctx.fillStyle='#172033';ctx.beginPath();ctx.arc(6,-82,2.5,0,7);ctx.fill();ctx.restore()});
 ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#713f12';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ball.x-ball.r,ball.y);ctx.lineTo(ball.x+ball.r,ball.y);ctx.moveTo(ball.x,ball.y-ball.r);ctx.lineTo(ball.x,ball.y+ball.r);ctx.stroke();ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r*.65,-1.1,1.1);ctx.stroke();
 if(flash>0){ctx.fillStyle='#fbbf2430';ctx.fillRect(0,0,W,H);flash--}
