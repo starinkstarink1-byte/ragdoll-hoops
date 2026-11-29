@@ -327,3 +327,20 @@ test("a held ball cannot score by crossing the hoop height without a release", (
   game.physics();
   assert.equal(game.state().score, "0,0");
 });
+
+
+test("Q outside dunk range releases the charged jumper instead of freezing possession", () => {
+  const { game } = createGame();
+  game.setActive(true);
+  game.setPlayerPosition(0, 250, 443);
+  game.setBall({ x: 250, y: 413, vx: 0, vy: 0 });
+  game.beginCharge(0);
+  for (let i = 0; i < 30; i++) game.physics();
+  game.tryDunk(0);
+  const state = game.state();
+  assert.equal(state.chargeOwner, -1);
+  assert.equal(state.ball.owner, -1);
+  assert.ok(state.ball.vx > 0, "out-of-range Q should release toward the hoop");
+  assert.ok(state.ball.vy < 0, "released jumper should travel upward");
+  assert.match(state.statusText, /JUMPER/);
+});
